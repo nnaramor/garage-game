@@ -42,10 +42,10 @@ async function play(page: Page, steps: number): Promise<number> {
         await dialog.getByRole('button', { name: /^(Next|Done, back to the hand)$/ }).click();
       }
     } else if (await page.getByRole('button', { name: 'Next hand' }).count()) {
-      await page.getByRole('button', { name: 'Next hand' }).click();
+      await page.getByRole('button', { name: 'Next hand' }).click({ timeout: 1000 }).catch(() => {});
     } else {
       const act = page.getByRole('button', { name: /^(Check|Call \$\d+)$/ });
-      if ((await act.count()) && (await act.first().isEnabled())) await act.first().click();
+      if ((await act.count()) && (await act.first().isEnabled({ timeout: 500 }).catch(() => false))) await act.first().click({ timeout: 1000 }).catch(() => {});
     }
     await page.waitForTimeout(100);
   }

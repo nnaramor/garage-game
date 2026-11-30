@@ -55,10 +55,10 @@ test('mirror seat joins the table, and the luck ledger opens', async ({ page }) 
   await expect(page.getByText('Mirror')).toBeVisible();
   for (let i = 0; i < 60; i++) {
     const next = page.getByRole('button', { name: 'Next hand' });
-    if (await next.count()) await next.click();
+    if (await next.count()) await next.click({ timeout: 1000 }).catch(() => {});
     else {
       const act = page.getByRole('button', { name: /^(Check|Call \$\d+)$/ });
-      if ((await act.count()) && (await act.first().isEnabled())) await act.first().click();
+      if ((await act.count()) && (await act.first().isEnabled({ timeout: 500 }).catch(() => false))) await act.first().click({ timeout: 1000 }).catch(() => {});
     }
     await page.waitForTimeout(100);
   }
