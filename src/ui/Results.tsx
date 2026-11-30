@@ -3,6 +3,7 @@ import { HERO } from '../game/controller';
 import { SLIDER_KEYS, SLIDER_LABELS, ARCHETYPE_LABELS, type Archetype } from '../profiles/types';
 import { Btn, Screen, signed } from './bits';
 import { Assessment } from './Assessment';
+import { BankNote } from './Bankroll';
 
 export function Results() {
   const { results, go } = useApp();
@@ -25,6 +26,8 @@ export function Results() {
           </li>
         ))}
       </ol>
+
+      <BankNote />
 
       <Assessment record={record} game={game} />
 
@@ -67,7 +70,7 @@ export function Results() {
           })}
         </div>
       </section>
-      <Btn kind="primary" className="h-14" onClick={() => go('home')}>Done</Btn>
+      <Btn kind="primary" className="h-14" onClick={() => go(useApp.getState().bankroll.gameOver ? 'broke' : 'home')}>Done</Btn>
     </Screen>
   );
 }

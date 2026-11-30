@@ -6,8 +6,11 @@ import { DEFAULT_RULES, type SessionRules } from '../engine/session';
 import { GameController, type SessionSetup } from '../game/controller';
 import type { Profile } from '../profiles/types';
 import type { AnswerRecord } from '../training/skills';
+import { applySession, freshBankroll, resetBankroll, type Bankroll, type BankEvent } from '../bankroll/bankroll';
+import { guestProfile } from '../bankroll/guest';
+import { HERO } from '../game/controller';
 
-export type Screen = 'home' | 'roster' | 'table' | 'results' | 'players' | 'data' | 'progress' | 'hero';
+export type Screen = 'home' | 'roster' | 'table' | 'results' | 'players' | 'data' | 'progress' | 'hero' | 'broke';
 export type CheckpointFreq = 'every' | 'big' | 'random' | 'off';
 export type Speed = 'slow' | 'normal' | 'fast';
 
@@ -56,6 +59,10 @@ interface AppState {
   results: { record: SessionRecord; game: GameController } | null;
   /** Your checkpoint answers, oldest first. */
   answers: AnswerRecord[];
+  bankroll: Bankroll;
+  /** What happened to your money at the end of the last session. */
+  bankNote: { before: Bankroll; after: Bankroll; events: BankEvent[] } | null;
+  resetMoney(): Promise<void>;
   saveAnswers(rs: AnswerRecord[]): Promise<void>;
   init(): Promise<void>;
   go(s: Screen): void;
@@ -80,12 +87,22 @@ export const useApp = create<AppState>((set, get) => ({
   tick: 0,
   results: null,
   answers: [],
+  bankroll: freshBankroll(),
+  bankNote: null,
 
   async init() {
     const { persisted } = await initStorage();
     const row = await db.settings.get('settings');
     const settings = { ...DEFAULT_SETTINGS, ...((row?.value as Partial<Settings>) ?? {}) };
     set({ persisted, settings, backupDays: await daysSinceBackup(), handsStored: await db.hands.count(), answers: await db.answers.orderBy('id').toArray() });
+    // Lifetime money, including any session the app was closed in before it was ended.
+    let bank = ((await db.settings.get('bankroll'))?.value as Bankroll | undefined) ?? freshBankroll();
+    for (const s of await db.sessions.orderBy('startedAt').toArray()) {
+      if (s.hands > 0 && !bank.settled.includes(s.id)) bank = applySession(bank, s.id, s.net[HERO] ?? 0, s.endedAt ?? s.startedAt).next;
+    }
+    await db.settings.put({ key: 'bankroll', value: bank });
+    if (bank.guestUnlocked && !(await db.profiles.get('guest_special'))) await db.profiles.put(guestProfile());
+    set({ bankroll: bank, screen: bank.gameOver ? 'broke' : 'home' });
     await get().reloadProfiles();
     set({ ready: true });
   },
@@ -111,6 +128,12 @@ export const useApp = create<AppState>((set, get) => ({
     void get().setSettings({ lastRoster: setup.roster, lastNeighbors: setup.neighbors, rules: setup.rules });
     game.startHand();
     set({ game, screen: 'table', tick: get().tick + 1 });
+  },
+
+  async resetMoney() {
+    const b = resetBankroll(get().bankroll);
+    await db.settings.put({ key: 'bankroll', value: b });
+    set({ bankroll: b, screen: 'home' });
   },
 
   async saveAnswers(rs) {
@@ -142,6 +165,11 @@ export const useApp = create<AppState>((set, get) => ({
     }
     const record = game.endSession();
     await db.sessions.put(record);
+    const before = get().bankroll;
+    const { next, events } = applySession(before, record.id, record.net[HERO] ?? 0);
+    await db.settings.put({ key: 'bankroll', value: next });
+    if (events.includes('guest')) { await db.profiles.put(guestProfile()); await get().reloadProfiles(); }
+    set({ bankroll: next, bankNote: { before, after: next, events } });
     set({ results: { record, game }, game: null, screen: 'results', handsStored: await db.hands.count() });
   },
 }));

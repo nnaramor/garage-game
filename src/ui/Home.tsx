@@ -1,6 +1,7 @@
 import { useApp } from '../store/app';
 import { backupNow } from '../db/backup';
 import { Btn } from './bits';
+import { BankCard } from './Bankroll';
 
 export function Home() {
   const { go, profiles, backupDays, handsStored, persisted, game, updateReady } = useApp();
@@ -13,6 +14,8 @@ export function Home() {
         <h1 className="mt-1 font-display text-4xl font-bold">Garage Game</h1>
         <p className="mt-2 text-[15px] leading-6 text-muted">Practice against the people you actually play with.</p>
       </div>
+
+      <BankCard />
 
       {updateReady && (
         <button onClick={updateReady} className="rounded-xl border border-[#2e6648] bg-[#12291d] p-3 text-left text-sm text-[#7fe0a8]">
