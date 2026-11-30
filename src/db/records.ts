@@ -23,6 +23,8 @@ export interface SessionRecord {
   net: Record<string, number>;
   rebuys: Record<string, number>;
   sevenDeuceWins: Record<string, number>;
+  /** Calls and folds after the flop, checked against ranges, stored for trends. */
+  decisions?: { graded: number; right: number; cost: number };
 }
 
 export interface HandRecord {

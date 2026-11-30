@@ -2,6 +2,7 @@ import { useApp } from '../store/app';
 import { HERO } from '../game/controller';
 import { SLIDER_KEYS, SLIDER_LABELS, ARCHETYPE_LABELS, type Archetype } from '../profiles/types';
 import { Btn, Screen, signed } from './bits';
+import { Assessment } from './Assessment';
 
 export function Results() {
   const { results, go } = useApp();
@@ -24,6 +25,8 @@ export function Results() {
           </li>
         ))}
       </ol>
+
+      <Assessment record={record} game={game} />
 
       {game.corrections > 0 && (
         <p className="rounded-xl border border-[#6e5a26] bg-[#2a2312] px-3 py-2 text-sm text-[#f0cb6a]">Rules corrections tonight: {game.corrections}. Worth it.</p>
