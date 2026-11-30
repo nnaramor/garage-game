@@ -1,0 +1,43 @@
+# Garage Game — plan and decisions
+
+The full spec is the original build prompt. This file records what was decided on top of it.
+
+## Decisions
+
+- **Hidden drift on reads.** Each session, a bot's real sliders are drawn near the profile values, scaled by confidence: low ±1, medium ±0.5, high exact. Revealed in the session report. Per-profile toggle. The random neighbor is fully hidden.
+- **Hero tracking starts in Phase 2** (data only). Adaptation, the hero sheet and the "pegged" indicator ship in Phase 3. Mirror seat in Phase 5.
+- **7-2 bounty:** a chopped pot still pays; a side-pot win pays; two 7-2s in a chop each collect from everyone (they cancel each other out); a felted payer owes it out of the rebuy; bots always show to claim.
+- **Hosting:** GitHub Pages via Actions, set up when the user is on a laptop.
+- **Bot time is counted in hands**, not minutes. Deck and bot decisions use separate seeds.
+- **Villain ranges at checkpoints come from the bot's own policy**, run backwards over all combos after each action.
+- **Outs are always computed by the engine** (`countOuts`), never estimated. (The first mockup said 9 outs for A♥7♥ vs K♣T♦ on K♥9♥4♣2♠; the engine says 12, since the aces count too.)
+- **Four-color deck** by default. Physical tells (a player dozing off, a player on their phone) are visible; mental states (tilt) are not, except in Open mode.
+- **Positions:** seat chips always show the position, color-coded by group. A standard reference range per position, coaching when hero opens well outside it, stats by position, a lesson and a drill (moved earlier than Phase 6).
+
+## Checkpoints and teaching method
+
+- 1–3 questions per checkpoint, varied. Selection is weighted toward the skills scored worst, never the same set twice in a row.
+- Answers are timed. Speed counts toward the score only after a skill is ~80% accurate; then the target time shrinks while accuracy holds.
+- Coaching fades: full working while learning a skill, just the number once reliable, full working again on a slip.
+- Tolerance tightens with skill (±5 → ±3 → ±2), still counted correct at the current level.
+- Drill items use spaced repetition (missed items come back soon, mastered ones rarely).
+
+## Code layout
+
+```
+src/engine/   cards, rng, evaluator, hand (betting state machine, pots, showdown, 7-2), session (rebuys, button, debts)
+src/equity/   combos + range notation, equity (exact + Monte Carlo), outs, worker, client
+src/demo/     Phase 1 engine check page
+tests/        Vitest
+```
+
+## Phase status
+
+1. Engine — done.
+2. Playable table — next.
+
+## Privacy: the table pack
+
+The repo and the deployed site are public. No real player names or reads live in the code.
+The app ships with placeholder players. The real roster is a "table pack" JSON file imported
+once on the phone, stored only in IndexedDB, and included in the user's backup export.
