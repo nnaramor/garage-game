@@ -2,6 +2,7 @@ import { evaluate, categoryOf, Cat } from '../engine/evaluator';
 import { drawOuts } from '../equity/outs';
 import type { HandRecord } from '../db/records';
 import { replayHand } from './stats';
+import { pro, type Gender } from '../profiles/pronouns';
 
 export interface LuckLine {
   playerId: string;
@@ -75,7 +76,8 @@ function liveByStreet(rec: HandRecord): Map<number, string[]> {
 }
 
 /** A plain-language verdict: lucky, unlucky, or just in a lot of pots. */
-export function luckVerdict(l: LuckLine, name: string, tableDrawsPerHand: number): string {
+export function luckVerdict(l: LuckLine, name: string, tableDrawsPerHand: number, gender?: Gender): string {
+  const P = pro(gender);
   if (l.draws < 8) return `${name} hasn't had enough draws yet to say (${l.draws} so far).`;
   const diff = l.hits - l.expected;
   const z = l.sd ? diff / l.sd : 0;
@@ -86,6 +88,6 @@ export function luckVerdict(l: LuckLine, name: string, tableDrawsPerHand: number
       : 'right about what the odds say';
   const base = `${name} completed ${l.hits} of ${l.draws} draws; the odds say about ${l.expected.toFixed(1)}. That's ${luck}.`;
   return busy
-    ? `${base} He gets there a lot because he's chasing a lot: ${(often * 100).toFixed(0)} draws per 100 hands, versus ${(tableDrawsPerHand * 100).toFixed(0)} for the table.`
+    ? `${base} ${P.He} gets there a lot because ${P.he}'s chasing a lot: ${(often * 100).toFixed(0)} draws per 100 hands, versus ${(tableDrawsPerHand * 100).toFixed(0)} for the table.`
     : base;
 }

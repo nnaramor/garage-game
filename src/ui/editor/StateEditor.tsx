@@ -7,7 +7,7 @@ const MOD_KEYS: SliderKey[] = ['loose', 'aggro', 'bluff', 'attention', 'skill', 
 type TriggerKind = Trigger['kind'];
 const TRIGGERS: [TriggerKind, string][] = [
   ['perHand', 'Random, each hand'], ['lostPot', 'Loses a big pot'], ['badBeat', 'Bad beat'],
-  ['wonPot', 'Wins a big pot'], ['foldStreak', 'Folds N in a row'], ['heroChat', 'You needle him'],
+  ['wonPot', 'Wins a big pot'], ['foldStreak', 'Folds N in a row'], ['heroChat', 'You needle them'],
 ];
 
 function makeTrigger(k: TriggerKind, n: number): Trigger {
@@ -76,7 +76,7 @@ export function StateEditor({ states, initial, set }: { states: StateDef[]; init
                   </div>
                 </div>
                 <div>
-                  <p className="text-xs text-muted">What switches him to another mood</p>
+                  <p className="text-xs text-muted">What switches to another mood</p>
                   {s.exits.map((ex, k) => (
                     <div key={k} className="mt-2 flex flex-col gap-2 rounded-lg border border-line p-2 text-sm">
                       <div className="flex flex-wrap items-center gap-2">

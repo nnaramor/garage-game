@@ -17,6 +17,7 @@ export interface CheckpointTruth {
   villainIdx: number;
   villainId: string;
   villainName: string;
+  villainGender?: import('../profiles/pronouns').Gender;
   pot: number;
   toCall: number;
   /** Equity needed to call, in percent; null when there's nothing to call. */
@@ -144,7 +145,7 @@ export function buildCheckpoint(game: GameController, handId: string): { truth: 
   ].filter(Boolean);
 
   const truth: CheckpointTruth = {
-    handId, street: h.street as CheckpointTruth['street'], villainIdx: v, villainId, villainName: game.nameOf(villainId),
+    handId, street: h.street as CheckpointTruth['street'], villainIdx: v, villainId, villainName: game.nameOf(villainId), villainGender: game.profiles.get(villainId)?.gender,
     villainBet: h.lastAggressor === v,
     pot, toCall, needed: toCall ? Math.round((toCall / (pot + toCall)) * 1000) / 10 : null,
     drawOuts: outs, cardsToCome, equityRange: Math.round(eq.equity[0] * 1000) / 10, range: ranges.get(v)!,
@@ -222,7 +223,7 @@ export interface Verdict {
 /** Was your action right against his range? Only spots facing a bet are graded. */
 export function judgeDecision(t: CheckpointTruth, action: Action): Verdict {
   if (t.needed === null) {
-    if (action.type === 'raise') return { correct: null, text: t.equityRange >= 55 ? `Betting with ${Math.round(t.equityRange)}% equity: good for value.` : `Betting with ${Math.round(t.equityRange)}%: a bluff or a semi-bluff. It depends on him folding.` };
+    if (action.type === 'raise') return { correct: null, text: t.equityRange >= 55 ? `Betting with ${Math.round(t.equityRange)}% equity: good for value.` : `Betting with ${Math.round(t.equityRange)}%: a bluff or a semi-bluff. It depends on getting a fold.` };
     return { correct: null, text: 'Checking is free here.' };
   }
   const eq = t.equityRange;
@@ -233,8 +234,8 @@ export function judgeDecision(t: CheckpointTruth, action: Action): Verdict {
   const rounded = (x: number) => Math.round(x);
   if (action.type === 'raise') {
     return eq >= 50
-      ? { correct: true, text: `Raising with ${rounded(eq)}% against his range is a value raise. Good.` }
-      : { correct: null, text: `Raising with ${rounded(eq)}% is a bluff. It works only if he folds often enough.` };
+      ? { correct: true, text: `Raising with ${rounded(eq)}% against that range is a value raise. Good.` }
+      : { correct: null, text: `Raising with ${rounded(eq)}% is a bluff. It works only if you get enough folds.` };
   }
   if (action.type === 'fold') {
     if (close) return { correct: true, text: `Close: ${rounded(eq)}% against the ${rounded(need)}% you need. Folding is fine.` };

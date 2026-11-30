@@ -13,7 +13,7 @@ export const OBSERVATIONS = [
   { id: 'playedLots', text: 'Played a lot of hands tonight', nudge: { loose: 1 } },
   { id: 'playedFew', text: 'Hardly played a hand', nudge: { loose: -1 } },
   { id: 'tilted', text: 'Went on tilt after a loss', nudge: { tilt: 1 } },
-  { id: 'distracted', text: 'Distracted: phone, TV, missing his turn', nudge: { attention: -1 } },
+  { id: 'distracted', text: 'Distracted: phone, TV, missing a turn', nudge: { attention: -1 } },
   { id: 'played72', text: 'Played 7-2 (or bragged about it)', nudge: { swagger: 1 } },
 ] as const;
 export type ObservationId = (typeof OBSERVATIONS)[number]['id'];

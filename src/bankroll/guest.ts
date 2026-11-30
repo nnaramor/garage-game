@@ -6,8 +6,10 @@ export function guestProfile(): Profile {
   return makeProfile({
     id: 'guest_special',
     name: 'Destiny',
+    gender: 'f',
+    chattiness: 0.7,
     archetype: 'maniac',
-    label: 'Showed up when you hit a million',
+    label: 'Just showed up one night',
     drift: false,
     sliders: sliders([9, 7, 3, 6, 8, 4, 6, 9], 'med'),
     banter: {

@@ -70,3 +70,18 @@ test('mirror seat joins the table, and the luck ledger opens', async ({ page }) 
   await expect(page.getByRole('heading', { name: 'Luck ledger' })).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test('remove the stand-in players after importing a real table', async ({ page }) => {
+  await importPack(page);
+  await page.getByRole('button', { name: /^Players/ }).click();
+  await expect(page.getByRole('button', { name: /^AL\s*Alex/ })).toBeVisible();
+  page.once('dialog', (d) => d.accept());
+  await page.getByRole('button', { name: 'Remove the stand-in players' }).click();
+  await expect(page.getByRole('button', { name: /^AL\s*Alex/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^ST\s*Stickler/ })).toBeVisible();
+  // Delete one real player too.
+  await page.getByRole('button', { name: /^CA\s*Caller/ }).click();
+  page.once('dialog', (d) => d.accept());
+  await page.getByRole('button', { name: 'Delete Caller' }).click();
+  await expect(page.getByRole('button', { name: /^CA\s*Caller/ })).toHaveCount(0);
+});

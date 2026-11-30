@@ -10,6 +10,7 @@ import { coach } from '../coach/coach';
 import { buildCheckpoint, grade, judgeDecision, cardList, type CheckpointTruth, type Grade, type Verdict } from '../training/checkpoint';
 import { pickQuestions, skillStats, type AnswerRecord, type Skill } from '../training/skills';
 import type { Asked } from './Checkpoint';
+import { pro } from '../profiles/pronouns';
 
 type Stage =
   | { kind: 'ask'; truth: CheckpointTruth; skills: Skill[] }
@@ -24,12 +25,13 @@ export function checkpointRetro(h: Hand): string[] {
   const log = checkpointLog.get(h) ?? [];
   return log.map((t) => {
     const vHole = h.players[t.villainIdx].hole as Card[];
+    const P = pro(t.villainGender);
     const eq = computeEquity({ players: [{ kind: 'hand', cards: t.heroCards }, { kind: 'hand', cards: vHole }], board: t.board });
     const actual = Math.round(eq.equity[0] * 100);
-    let line = `At the ${t.street} checkpoint ${t.villainName} had ${cardList(vHole)}. Against that hand you had ${actual}% (${Math.round(t.equityRange)}% against his range).`;
+    let line = `At the ${t.street} checkpoint ${t.villainName} had ${cardList(vHole)}. Against that hand you had ${actual}% (${Math.round(t.equityRange)}% against ${P.his} range).`;
     if (t.cardsToCome > 0) {
       const o = countOuts(t.heroCards, [vHole], t.board);
-      if (o.behind) line += ` ${o.outs.length} cards would have put you ahead${o.outs.length !== t.drawOuts.length ? ` (you could count ${t.drawOuts.length} without seeing his hand)` : ''}.`;
+      if (o.behind) line += ` ${o.outs.length} cards would have put you ahead${o.outs.length !== t.drawOuts.length ? ` (you could count ${t.drawOuts.length} without seeing ${P.his} hand)` : ''}.`;
       else line += ' You were already ahead.';
     }
     return line;

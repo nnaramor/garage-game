@@ -4,6 +4,7 @@ import { CLASS_COMBOS, classLabel, type Range } from '../equity/combos';
 import { normalizeRange, type CheckpointTruth, type Grade, type RangeAnswer } from '../training/checkpoint';
 import { SKILL_NAMES, type Skill, type SkillStat } from '../training/skills';
 import { Btn, CardFace } from './bits';
+import { pro } from '../profiles/pronouns';
 
 export interface Asked {
   skill: Skill;
@@ -71,6 +72,7 @@ export function AskSheet({ t, skills, stats, onDone }: { t: CheckpointTruth; ski
     else { setAnswers(done); setK(k + 1); }
   };
   const st = stats[skill];
+  const P = pro(t.villainGender);
 
   return (
     <Sheet>
@@ -106,7 +108,7 @@ export function AskSheet({ t, skills, stats, onDone }: { t: CheckpointTruth; ski
       )}
       {skill === 'range' && (
         <>
-          <Q title={`What is ${t.villainName} holding here?`} sub="Tap a group to weight it: once for sometimes, three times for often. Leave it empty if he'd never have it." />
+          <Q title={`What is ${t.villainName} holding here?`} sub={`Tap a group to weight it: once for sometimes, three times for often. Leave it empty if ${P.hed} never have it.`} />
           <div className="flex flex-col gap-2">
             {RANGE_GROUPS.map((g) => (
               <button
@@ -130,7 +132,7 @@ export function AskSheet({ t, skills, stats, onDone }: { t: CheckpointTruth; ski
         <>
           <Q
             title={t.playerAsk === 'state' ? `What mode is ${t.villainName} in right now?` : `What kind of player is ${t.villainName}?`}
-            sub={t.playerAsk === 'state' ? 'Go by how he has been playing and acting.' : 'Rock: tight and careful. TAG: tight but aggressive. Calling station: calls too much. Maniac: raises everything.'}
+            sub={t.playerAsk === 'state' ? `Go by how ${P.he} has been playing and acting.` : 'Rock: tight and careful. TAG: tight but aggressive. Calling station: calls too much. Maniac: raises everything.'}
           />
           <div className="grid grid-cols-2 gap-2">
             {t.playerOptions.map((o) => (
@@ -173,7 +175,7 @@ function Bars({ mine, truth }: { mine: Record<RangeGroup, number>; truth: Record
           <span className="text-right font-display">{pctText(truth[g])}</span>
         </div>
       ))}
-      <p className="text-[11px] text-[#8fa198]"><span className="inline-block h-2 w-3 rounded-sm bg-[#6d8077]" /> your read · <span className="inline-block h-2 w-3 rounded-sm bg-gold" /> his profile's range</p>
+      <p className="text-[11px] text-[#8fa198]"><span className="inline-block h-2 w-3 rounded-sm bg-[#6d8077]" /> your read · <span className="inline-block h-2 w-3 rounded-sm bg-gold" /> the profile's range</p>
     </div>
   );
 }

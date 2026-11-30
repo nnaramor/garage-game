@@ -31,7 +31,7 @@ export const EVENT_TEXT: Record<BankEvent, string> = {
   houseEmpty: 'The house is done lending. Empty pockets.',
   repaidHouse: "You've paid the house back. They're almost disappointed.",
   repaidBank: 'The bank account is whole again.',
-  guest: 'A million up. A special guest has joined the game.',
+  guest: 'Somebody new just pulled up a chair.',
 };
 
 /** Owed to the house right now. */

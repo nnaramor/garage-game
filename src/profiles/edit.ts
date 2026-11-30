@@ -33,6 +33,17 @@ export async function historyOf(profileId: string): Promise<ProfileHistoryRow[]>
   return (await db.profileHistory.where('profileId').equals(profileId).toArray()).sort((a, b) => b.date.localeCompare(a.date));
 }
 
+/** Remove a player for good: the sheet, its change history and logged real hands. Past hands stay in your history. */
+export async function deleteProfiles(ids: string[]): Promise<void> {
+  await db.transaction('rw', db.profiles, db.profileHistory, db.realHands, async () => {
+    await db.profiles.bulkDelete(ids);
+    await db.profileHistory.where('profileId').anyOf(ids).delete();
+    await db.realHands.where('profileId').anyOf(ids).delete();
+  });
+}
+
+export const isStandIn = (p: Profile) => p.id.startsWith('ph_');
+
 export function blankProfile(name: string): Profile {
   return makeProfile({ id: newId('p'), name: name.trim() || 'New player', sliders: sliders([5, 5, 5, 5, 5, 5, 5, 3], 'low') });
 }

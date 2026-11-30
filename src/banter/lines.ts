@@ -5,7 +5,7 @@ export const GENERIC: Partial<Record<BanterEvent, string[]>> = {
   wonPot: ['Ship it.', "I'll take that.", 'Thank you, thank you.', 'Come to papa.'],
   lostBigPot: ['Unreal.', 'Of course.', 'Every time.', "That's poker, I guess."],
   foldedToRaise: ['Not this time.', 'Too rich for me.', 'Fine. Take it.'],
-  sevenDeuceWin: ['SEVEN. DEUCE. Pay the man.', "Hand of champions. Everybody owes me a buck.", 'Show me the money. All of it. One dollar each.'],
+  sevenDeuceWin: ['SEVEN. DEUCE. Pay up, everybody.', "Hand of champions. Everybody owes me a buck.", 'Show me the money. All of it. One dollar each.'],
   otherSevenDeuce: ['Every time. Here.', 'Unbelievable. Take your dollar.', "I'm putting that in my diary."],
   beingBluffed: ["I'll keep you honest.", 'Thought so.'],
   needleHero: ['You gonna chase that too?', 'Somebody likes their draws.', "Let's see if it comes."],
@@ -13,6 +13,8 @@ export const GENERIC: Partial<Record<BanterEvent, string[]>> = {
   reactCompliment: ['Thanks.', 'I know.', 'Appreciate it.'],
   reactGroan: ['Ha.', "Don't cry about it.", 'Rough one.'],
   reactBrag: ['Show me the 7-2 first.', 'Big talk.', 'Sure you will.'],
+  otherWon: ['Nice hand.', 'Good one.', 'Sheesh.'],
+  idle: ['Whose deal is it?', 'Anybody need a drink?', "I'm just here for the snacks.", 'Shuffle up.', 'What time is it?'],
 };
 
 /** What low-skill players blurt out when they bet, which gives their hand away. */
@@ -25,7 +27,7 @@ export const LEAK: Partial<Record<Bucket, string[]>> = {
 };
 
 /** Other players groaning when someone gets corrected on the rules. */
-export const PILE_ON = ['Here we go again.', 'Let it go, man.', 'Can we just play?', 'Every week.', 'He loves this.'];
+export const PILE_ON = ['Here we go again.', 'Let it go.', 'Can we just play?', 'Every week.', 'Somebody loves this.'];
 
 export type QuickChat = 'needle' | 'compliment' | 'groan' | 'brag' | 'rules';
 
@@ -33,7 +35,7 @@ export const HERO_LINES: Record<Exclude<QuickChat, 'rules'>, string[]> = {
   needle: ['You sure about that?', 'I can smell the bluff from here.', 'Nice call. Said nobody.', 'That bet looks scared.'],
   compliment: ['Nice hand.', 'Well played.', 'Good fold.', 'Respect.'],
   groan: ['Ugh.', 'Every time.', 'Unbelievable.', 'Of course.'],
-  brag: ["Seven-deuce is coming. I can feel it.", 'Pay up, gentlemen.', 'Hand of champions, coming soon.'],
+  brag: ["Seven-deuce is coming. I can feel it.", 'Pay up, people.', 'Hand of champions, coming soon.'],
 };
 
 /**

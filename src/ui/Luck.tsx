@@ -48,7 +48,7 @@ export function Luck() {
               </div>
               <p className="mt-1 text-xs text-muted">{((100 * l.draws) / l.hands).toFixed(0)} draws per 100 hands · saw the river in {((100 * l.rivers) / l.hands).toFixed(0)}% of hands</p>
             </button>
-            {open === l.playerId && <p className="mt-2 border-t border-[#22302a] pt-2 text-sm leading-5">{luckVerdict(l, nameOf(l.playerId), tableRate)}</p>}
+            {open === l.playerId && <p className="mt-2 border-t border-[#22302a] pt-2 text-sm leading-5">{luckVerdict(l, nameOf(l.playerId), tableRate, allProfiles.find((p) => p.id === l.playerId)?.gender)}</p>}
           </li>
         ))}
       </ul>

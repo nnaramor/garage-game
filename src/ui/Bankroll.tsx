@@ -1,5 +1,5 @@
 import { useApp } from '../store/app';
-import { EVENT_TEXT, GUEST_AT, START, dollars, houseOwed, type Bankroll } from '../bankroll/bankroll';
+import { EVENT_TEXT, START, dollars, houseOwed, type Bankroll } from '../bankroll/bankroll';
 import { Btn } from './bits';
 
 const where = (b: Bankroll) =>
@@ -9,7 +9,6 @@ const where = (b: Bankroll) =>
 export function BankCard() {
   const b = useApp((s) => s.bankroll);
   const tone = b.lifetime > 0 ? 'text-[#7fe0a8]' : b.lifetime < 0 ? 'text-[#ff9d90]' : '';
-  const toGuest = GUEST_AT - b.lifetime;
   return (
     <section className="rounded-xl border border-line bg-surface p-4">
       <div className="flex items-baseline justify-between">
@@ -22,7 +21,6 @@ export function BankCard() {
         <Pile label="House loan" value={houseOwed(b)} owed />
       </div>
       {where(b) && <p className="mt-2 text-xs text-muted">{where(b)}.</p>}
-      {!b.guestUnlocked && b.lifetime > 0 && <p className="mt-1 text-xs text-[#8fa198]">{dollars(toGuest)} to go until someone special joins the game.</p>}
     </section>
   );
 }

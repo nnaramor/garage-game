@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { BanterEvent, BanterLine, Profile, StateDef } from '../../profiles/types';
 import { Section, removeBtn } from './fields';
+import type { Pronouns } from '../../profiles/pronouns';
 
 const EVENTS: [BanterEvent, string][] = [
   ['wonPot', 'Wins a pot'],
@@ -12,15 +13,16 @@ const EVENTS: [BanterEvent, string][] = [
   ['needleHero', 'Needles you'],
   ['beingBluffed', 'Catches your bluff'],
   ['betting', 'While betting'],
-  ['reactNeedle', 'You needle him'],
-  ['reactCompliment', 'You compliment him'],
+  ['reactNeedle', 'You needle them'],
+  ['reactCompliment', 'You compliment them'],
+  ['otherWon', 'Someone else wins'],
   ['reactGroan', 'You groan'],
   ['reactBrag', 'You brag about 7-2'],
   ['correctTerm', 'Corrects your rules talk'],
   ['idle', 'Idle chatter'],
 ];
 
-export function BanterEditor({ banter, states, set }: { banter: Profile['banter']; states: StateDef[]; set: (b: Profile['banter']) => void }) {
+export function BanterEditor({ banter, states, set, P }: { banter: Profile['banter']; states: StateDef[]; set: (b: Profile['banter']) => void; P: Pronouns }) {
   const [event, setEvent] = useState<BanterEvent>('wonPot');
   const [text, setText] = useState('');
   const [stateTag, setStateTag] = useState('');
@@ -29,12 +31,12 @@ export function BanterEditor({ banter, states, set }: { banter: Profile['banter'
   return (
     <Section title="BANTER">
       <label className="block">
-        <span className="text-xs text-muted">When he…</span>
+        <span className="text-xs text-muted">When {P.he}…</span>
         <select value={event} onChange={(e) => setEvent(e.target.value as BanterEvent)} className="mt-1 h-11 w-full rounded-xl border border-line bg-raised px-2">
           {EVENTS.map(([id, name]) => <option key={id} value={id}>{name} ({(banter[id] ?? []).length})</option>)}
         </select>
       </label>
-      {event === 'correctTerm' && <p className="mt-2 text-xs text-muted">Anyone with lines here becomes a rules guy. Mention the term he's correcting (check-raise, committed, flop/turn, string, raise) so the right line answers the right misuse.</p>}
+      {event === 'correctTerm' && <p className="mt-2 text-xs text-muted">Anyone with lines here becomes a rules guy. Mention the term being corrected (check-raise, committed, flop/turn, string, raise) so the right line answers the right misuse.</p>}
       {event === 'betting' && <p className="mt-2 text-xs text-muted">Low-skill players blurt these out; skilled players stay quiet.</p>}
       <ul className="mt-3 flex flex-col gap-2">
         {lines.map((l, k) => (
@@ -46,13 +48,13 @@ export function BanterEditor({ banter, states, set }: { banter: Profile['banter'
             <button className={removeBtn} onClick={() => setLines(lines.filter((_, j) => j !== k))}>Remove</button>
           </li>
         ))}
-        {lines.length === 0 && <li className="text-sm text-muted">No lines yet; he'll use stock lines.</li>}
+        {lines.length === 0 && <li className="text-sm text-muted">No lines yet; stock lines get used.</li>}
       </ul>
       <div className="mt-3 flex flex-col gap-2">
         <input
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder="Something he'd say"
+          placeholder={`Something ${P.hed} say`}
           className="h-11 w-full rounded-xl border border-line bg-raised px-3 outline-none focus:border-gold"
         />
         {states.length > 1 && (

@@ -104,7 +104,7 @@ export function Assessment({ record, game }: { record: SessionRecord; game: Game
             })}
           </tbody>
         </table>
-        <p className="mt-1 text-xs text-[#8fa198]">"Before" is your last few sessions. Calls and folds are judged against each player's range from his profile, not against the cards he turned out to have.</p>
+        <p className="mt-1 text-xs text-[#8fa198]">"Before" is your last few sessions. Calls and folds are judged against each player's profile range, not against the cards they turned out to have.</p>
       </div>
     </section>
   );

@@ -60,6 +60,12 @@ export class BanterEngine {
     return out;
   }
 
+  /** How much more (or less) than an average player this one talks. */
+  private talk(game: GameController, id: string): number {
+    const c = game.profiles.get(id)?.chattiness ?? 0.4;
+    return Math.max(0.1, Math.min(2.5, c / 0.4));
+  }
+
   private stateOf(game: GameController, id: string): string | null {
     return game.runtimes.get(id)?.stateId ?? null;
   }
@@ -81,11 +87,14 @@ export class BanterEngine {
       const leakChance = skill <= 4 ? 0.35 : skill <= 6 ? 0.1 : 0;
       if (this.rand() < leakChance) out = this.say(d.playerId, this.line(p, 'betting', state, d.bucket, false) ?? this.pickFrom(LEAK[d.bucket] ?? []));
       // Needling you, mostly when tilted or when you look like you're drawing.
-      else if (heroIn && this.rand() < 0.18) out = this.say(d.playerId, this.line(p, 'needleHero', state));
-    } else if (d.action.type === 'fold' && d.facing && d.street !== 'preflop' && this.rand() < 0.3) {
+      else if (heroIn && this.rand() < 0.18 * this.talk(game, d.playerId)) out = this.say(d.playerId, this.line(p, 'needleHero', state));
+    } else if (d.action.type === 'fold' && d.facing && d.street !== 'preflop' && this.rand() < 0.3 * this.talk(game, d.playerId)) {
       out = this.say(d.playerId, this.line(p, 'foldedToRaise', state));
     } else if (state && (p.banter.idle ?? []).some((l) => l.state === state) && this.rand() < 0.15) {
       out = this.say(d.playerId, this.line(p, 'idle', state, undefined, false));
+    } else if (this.rand() < 0.04 * this.talk(game, d.playerId) ** 1.5) {
+      // Random table chatter, mostly from the talkers.
+      out = this.say(d.playerId, this.line(p, 'idle', state));
     }
     return this.mark(game, out);
   }
@@ -108,7 +117,13 @@ export class BanterEngine {
       // The biggest winner might crow; a big loser might grumble.
       const net = r.net.map((n, i) => ({ n, i })).filter((x) => name(x.i) !== HERO);
       const top = net.sort((a, b) => b.n - a.n)[0];
-      if (top && top.n >= 6 * bb && this.rand() < 0.6) out.push(...this.say(name(top.i), this.line(game.profiles.get(name(top.i))!, 'wonPot', this.stateOf(game, name(top.i)))));
+      if (top && top.n >= 6 * bb && this.rand() < 0.6 * Math.min(1.5, this.talk(game, name(top.i)))) out.push(...this.say(name(top.i), this.line(game.profiles.get(name(top.i))!, 'wonPot', this.stateOf(game, name(top.i)))));
+      // Someone else reacts to the winner: cheering, grumbling, egging on.
+      if (top && top.n >= 6 * bb) {
+        const others = h.players.map((_, i) => i).filter((i) => i !== top.i && name(i) !== HERO);
+        const pick = this.pickWeighted(others.map((i) => name(i)), (id) => 0.12 * this.talk(game, id));
+        if (pick) out.push(...this.say(pick, this.line(game.profiles.get(pick)!, 'otherWon', this.stateOf(game, pick))));
+      }
       const worst = net.sort((a, b) => a.n - b.n)[0];
       if (worst && worst.n <= -20 * bb && this.rand() < 0.6) out.push(...this.say(name(worst.i), this.line(game.profiles.get(name(worst.i))!, 'lostBigPot', this.stateOf(game, name(worst.i)))));
       // A bot that called your river bet and caught you bluffing.
@@ -124,14 +139,25 @@ export class BanterEngine {
     return this.mark(game, dedupe(out));
   }
 
-  /** At the start of a hand: players whose mood changed say so (a yawn, a tilt). */
+  /** At the start of a hand: players whose mood changed say so (a yawn, a tilt); otherwise maybe some table chatter. */
   onNewHand(game: GameController): Said[] {
     const out: Said[] = [];
     for (const c of game.lastChanges) {
       const p = game.profiles.get(c.playerId);
       if (p) out.push(...this.say(c.playerId, this.line(p, 'stateEnter', c.to, undefined, false)));
     }
+    if (!out.length) {
+      const seated = [...game.profiles.keys()].filter((id) => game.session.seatOf(id));
+      const pick = this.pickWeighted(seated, (id) => 0.05 * this.talk(game, id) ** 1.5);
+      if (pick) out.push(...this.say(pick, this.line(game.profiles.get(pick)!, 'idle', this.stateOf(game, pick))));
+    }
     return this.mark(game, out);
+  }
+
+  /** Each candidate speaks with its own chance; at most one does. */
+  private pickWeighted(ids: string[], chance: (id: string) => number): string | null {
+    const hits = ids.filter((id) => this.rand() < chance(id));
+    return this.pickFrom(hits);
   }
 
   /** You said something. Players react in character; the rules guy corrects you. */

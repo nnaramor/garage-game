@@ -56,7 +56,30 @@ export function normalizeProfile(raw: Partial<Profile> & { id: string; name: str
   return { ...base, ...raw, sliders };
 }
 
-export type ImportResult = { kind: 'pack'; added: number; updated: number; name: string } | { kind: 'backup'; profiles: number; hands: number };
+export type ImportResult = { kind: 'pack'; added: number; updated: number; lines: number; name: string } | { kind: 'backup'; profiles: number; hands: number };
+
+/**
+ * Merge a pack's version of a player into the one you already have. Your edits win: sliders, moods,
+ * quirks and notes stay as they are. New banter lines are added, and talkativeness or pronouns fill in if unset.
+ */
+export function mergeIntoExisting(mine: Profile, theirs: Partial<Profile>): { merged: Profile; lines: number } {
+  // A pack can say "use my lines instead" for a player (e.g. a rewrite of his personality).
+  if ((theirs as { banterReplace?: boolean }).banterReplace && theirs.banter) {
+    const lines = Object.values(theirs.banter).reduce((n, ls) => n + (ls?.length ?? 0), 0);
+    return { merged: { ...mine, banter: theirs.banter, chattiness: theirs.chattiness ?? mine.chattiness, gender: mine.gender ?? theirs.gender }, lines };
+  }
+  const banter = { ...mine.banter };
+  let lines = 0;
+  for (const [ev, ls] of Object.entries(theirs.banter ?? {}) as [keyof Profile['banter'], Profile['banter'][keyof Profile['banter']]][]) {
+    const have = new Set((banter[ev] ?? []).map((l) => l.text));
+    const add = (ls ?? []).filter((l) => !have.has(l.text));
+    if (add.length) { banter[ev] = [...(banter[ev] ?? []), ...add]; lines += add.length; }
+  }
+  return {
+    merged: { ...mine, banter, chattiness: mine.chattiness ?? theirs.chattiness, gender: mine.gender ?? theirs.gender },
+    lines,
+  };
+}
 
 export async function importFile(text: string): Promise<ImportResult> {
   let data: { kind?: string };
@@ -68,16 +91,25 @@ export async function importFile(text: string): Promise<ImportResult> {
   if (data.kind === 'garage-game/table-pack') {
     const pack = data as TablePack;
     if (!Array.isArray(pack.profiles)) throw new Error('The table pack has no players.');
-    let added = 0, updated = 0;
+    let added = 0, updated = 0, lines = 0;
     await db.transaction('rw', db.profiles, async () => {
       for (const raw of pack.profiles) {
         if (!raw?.id || !raw?.name) throw new Error('A player in the pack is missing an id or a name.');
         const exists = await db.profiles.get(raw.id);
-        await db.profiles.put(normalizeProfile(raw));
-        if (exists) updated++; else added++;
+        if (exists) {
+          const m = mergeIntoExisting(exists, raw);
+          if (m.lines || m.merged.chattiness !== exists.chattiness || m.merged.gender !== exists.gender) {
+            await db.profiles.put(m.merged);
+            updated++;
+            lines += m.lines;
+          }
+        } else {
+          await db.profiles.put(normalizeProfile(raw));
+          added++;
+        }
       }
     });
-    return { kind: 'pack', added, updated, name: pack.name ?? 'Table pack' };
+    return { kind: 'pack', added, updated, lines, name: pack.name ?? 'Table pack' };
   }
   if (data.kind === 'garage-game/backup') {
     const b = data as Backup;

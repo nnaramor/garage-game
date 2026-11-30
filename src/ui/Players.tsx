@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useApp } from '../store/app';
 import { db, type ProfileHistoryRow } from '../db/db';
-import { duplicateProfile, historyOf, saveProfile } from '../profiles/edit';
+import { deleteProfiles, duplicateProfile, historyOf, isStandIn, saveProfile } from '../profiles/edit';
 import { SLIDER_KEYS, SLIDER_LABELS, SLIDER_HELP, ARCHETYPE_LABELS, type Profile } from '../profiles/types';
 import { Btn, Screen } from './bits';
 
@@ -13,12 +13,25 @@ export function Players() {
   const open = allProfiles.find((p) => p.id === openId);
   if (open) return <Sheet p={open} back={() => setOpenId(null)} />;
   const list = allProfiles.filter((p) => showRetired || !p.retired);
+  const standIns = allProfiles.filter(isStandIn);
+  const hasReal = allProfiles.some((p) => !isStandIn(p) && !p.neighbor && p.id !== 'guest_special');
+  const removeStandIns = async () => {
+    if (!window.confirm(`Remove the ${standIns.length} stand-in players (${standIns.map((p) => p.name).join(', ')})? Your hand history stays.`)) return;
+    await deleteProfiles(standIns.map((p) => p.id));
+    await useApp.getState().reloadProfiles();
+  };
   return (
     <Screen title="Players" back={() => go('home')}>
       <div className="grid grid-cols-2 gap-2">
         <Btn onClick={() => { useApp.setState({ editingId: null }); go('editor'); }}>New player</Btn>
         <Btn onClick={() => go('luck')}>Luck ledger</Btn>
       </div>
+      {standIns.length > 0 && hasReal && (
+        <div className="rounded-xl border border-line bg-surface p-3 text-sm text-muted">
+          The stand-in players from before you imported your table are still here.
+          <Btn className="mt-2 w-full" onClick={() => void removeStandIns()}>Remove the stand-in players</Btn>
+        </div>
+      )}
       <ul className="flex flex-col gap-2">
         {list.map((p) => (
           <li key={p.id}>
@@ -64,6 +77,12 @@ function Sheet({ p, back }: { p: Profile; back: () => void }) {
     useApp.setState({ editingId: copy.id });
     go('editor');
   };
+  const remove = async () => {
+    if (!window.confirm(`Delete ${p.name} for good? This removes the sheet, notes and logged hands. Retire instead if you might want them back.`)) return;
+    await deleteProfiles([p.id]);
+    await reloadProfiles();
+    back();
+  };
   const retire = async () => {
     await saveProfile({ ...p, retired: !p.retired }, p.retired ? 'Brought back' : 'Retired');
     await reloadProfiles();
@@ -76,8 +95,9 @@ function Sheet({ p, back }: { p: Profile; back: () => void }) {
         <Btn kind="primary" onClick={() => { useApp.setState({ editingId: p.id }); go('editor'); }}>Edit</Btn>
         <Btn onClick={() => { useApp.setState({ logFor: p.id }); go('logHand'); }}>Log a real hand</Btn>
         <Btn onClick={() => void duplicate()}>Duplicate</Btn>
-        <Btn onClick={() => void retire()}>{p.retired ? 'Bring back' : 'Retire'}</Btn>
+        <Btn onClick={() => void retire()}>{p.retired ? 'Bring back' : 'Retire (hide)'}</Btn>
       </div>
+      <button onClick={() => void remove()} className="min-h-11 rounded-xl border border-[#7a3c35] text-sm text-[#ff9d90]">Delete {p.name}</button>
       <section className="rounded-2xl border border-[#22302a] bg-surface p-4">
         <h2 className="mb-2 font-display text-xs tracking-[.1em] text-gold">STATS</h2>
         {SLIDER_KEYS.map((k) => {

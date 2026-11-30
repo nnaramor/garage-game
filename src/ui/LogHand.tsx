@@ -6,6 +6,7 @@ import { saveProfile } from '../profiles/edit';
 import { OBSERVATIONS, applyNudges, suggestNudges, type Nudge, type ObservationId } from '../profiles/realHands';
 import { SLIDER_LABELS } from '../profiles/types';
 import { Btn, Screen } from './bits';
+import { pro } from '../profiles/pronouns';
 
 const POSITIONS = ['', 'UTG', 'MP', 'HJ', 'CO', 'BTN', 'SB', 'BB'];
 const today = () => new Date().toISOString().slice(0, 10);
@@ -44,7 +45,7 @@ export function LogHand() {
     const n = suggestNudges(p, obs);
     setNudges(n);
     setAccepted(new Set());
-    if (!n.length) setDone(`Saved to ${p.name}'s notes. Nothing to change on his sheet.`);
+    if (!n.length) setDone(`Saved to ${p.name}'s notes. Nothing to change on ${pro(p).his} sheet.`);
   };
 
   const apply = async () => {
@@ -92,7 +93,7 @@ export function LogHand() {
             );
           })}
         </ul>
-        <Btn kind="primary" className="h-14" onClick={() => void apply()}>{accepted.size ? `Apply ${accepted.size}` : 'Keep his sheet as is'}</Btn>
+        <Btn kind="primary" className="h-14" onClick={() => void apply()}>{accepted.size ? `Apply ${accepted.size}` : `Keep ${pro(p).his} sheet as is`}</Btn>
       </Screen>
     );
   }
@@ -114,7 +115,7 @@ export function LogHand() {
           <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="mt-1 h-11 w-full rounded-xl border border-line bg-raised px-2" />
         </label>
         <label className="block">
-          <span className="text-xs text-muted">His position (optional)</span>
+          <span className="text-xs text-muted">Position (optional)</span>
           <select value={pos} onChange={(e) => setPos(e.target.value)} className="mt-1 h-11 w-full rounded-xl border border-line bg-raised px-2">
             {POSITIONS.map((x) => <option key={x} value={x}>{x || '—'}</option>)}
           </select>
@@ -131,7 +132,7 @@ export function LogHand() {
         </div>
       </div>
       <label className="block">
-        <span className="text-xs text-muted">Cards he showed (optional)</span>
+        <span className="text-xs text-muted">Cards shown (optional)</span>
         <input value={shown} onChange={(e) => setShown(e.target.value)} placeholder="Ah Kd" autoCapitalize="none" className="mt-1 h-11 w-full rounded-xl border border-line bg-raised px-3 font-display" />
         {cardsError && <span className="mt-1 block text-xs text-[#ff9d90]">{cardsError}</span>}
       </label>

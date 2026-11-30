@@ -94,7 +94,9 @@ export type BanterEvent =
   | 'stateEnter' | 'beingBluffed' | 'needleHero' | 'reactNeedle' | 'reactCompliment' | 'reactGroan' | 'reactBrag'
   | 'correctTerm' | 'idle'
   /** Said while betting; tag lines with buckets to make them leak hand strength. */
-  | 'betting';
+  | 'betting'
+  /** Someone else won a pot. */
+  | 'otherWon';
 
 export interface BanterLine {
   text: string;
@@ -107,6 +109,10 @@ export interface BanterLine {
 export interface Profile {
   id: string;
   name: string;
+  /** For he/she in coaching and on screens. Unset reads as he. */
+  gender?: import('./pronouns').Gender;
+  /** How much this player talks, 0–1. Unset is 0.4. */
+  chattiness?: number;
   /** Short initials for the avatar. */
   initials: string;
   retired: boolean;
