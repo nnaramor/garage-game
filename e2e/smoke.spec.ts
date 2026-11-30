@@ -1,0 +1,121 @@
+import { test, expect, type Page } from '@playwright/test';
+import { fileURLToPath } from 'node:url';
+
+const PACK = fileURLToPath(new URL('./fixtures/test-pack.json', import.meta.url));
+
+/** Fail the test on any uncaught error in the page. */
+function watchErrors(page: Page) {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  return errors;
+}
+
+async function importPack(page: Page) {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Backup and import' }).click();
+  await page.setInputFiles('input[type=file]', PACK);
+  await expect(page.getByRole('status')).toContainText('Loaded "Test table"');
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+}
+
+async function startSession(page: Page, names: string[], mode?: string) {
+  await page.getByRole('button', { name: 'Start a session' }).click();
+  for (const n of names) await page.getByRole('button', { name: new RegExp(`^${n.slice(0, 2).toUpperCase()}\\s*${n}`) }).click();
+  if (mode) await page.getByRole('button', { name: new RegExp(`^${mode}`) }).click();
+  await page.getByRole('button', { name: 'Take a seat' }).click();
+  await expect(page.getByText(/^Hand \d+$/)).toBeVisible();
+}
+
+/** Play by checking or calling; answer any checkpoint with whatever's selected. Returns how many reveals were seen. */
+async function play(page: Page, steps: number): Promise<number> {
+  let reveals = 0;
+  for (let i = 0; i < steps; i++) {
+    const dialog = page.getByRole('dialog');
+    if (await dialog.count()) {
+      const text = await dialog.innerText();
+      if (text.includes('HOW YOU DID')) {
+        reveals++;
+        await page.getByRole('button', { name: 'Play on' }).click();
+      } else {
+        if (text.includes('holding here')) await page.getByRole('button', { name: /^One pair/ }).click();
+        if (/What mode|What kind/.test(text)) await dialog.locator('.grid button').first().click();
+        await dialog.getByRole('button', { name: /^(Next|Done, back to the hand)$/ }).click();
+      }
+    } else if (await page.getByRole('button', { name: 'Next hand' }).count()) {
+      await page.getByRole('button', { name: 'Next hand' }).click();
+    } else {
+      const act = page.getByRole('button', { name: /^(Check|Call \$\d+)$/ });
+      if ((await act.count()) && (await act.first().isEnabled())) await act.first().click();
+    }
+    await page.waitForTimeout(100);
+  }
+  return reveals;
+}
+
+test('plays a read-check session end to end and gets an assessment', async ({ page }) => {
+  const errors = watchErrors(page);
+  await importPack(page);
+  await startSession(page, ['Caller', 'Sharp', 'Moody'], 'Read-check');
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await page.getByRole('button', { name: 'Every' }).click();
+  await page.mouse.click(195, 80);
+  const reveals = await play(page, 220);
+  expect(reveals).toBeGreaterThan(0);
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await page.getByRole('button', { name: 'End session and see results' }).click();
+  await expect(page.getByText('HOW YOU PLAYED')).toBeVisible();
+  await expect(page.getByText('Getting better?')).toBeVisible({ timeout: 60_000 });
+  await page.getByRole('button', { name: 'Done' }).click();
+  await expect(page.getByText('LIFETIME')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('open mode shows every hand face up with equity', async ({ page }) => {
+  const errors = watchErrors(page);
+  await importPack(page);
+  await startSession(page, ['Caller', 'Sharp'], 'Open');
+  await expect(page.locator('text=/\\$\\d+ · \\d+%/').first()).toBeVisible();
+  await play(page, 30);
+  expect(errors).toEqual([]);
+});
+
+test('rules talk gets corrected and counted', async ({ page }) => {
+  const errors = watchErrors(page);
+  await importPack(page);
+  await startSession(page, ['Stickler', 'Caller'], 'Blind');
+  for (let k = 1; k <= 2; k++) {
+    await page.getByRole('button', { name: 'Quick chat' }).click();
+    await page.getByRole('button', { name: 'Rules talk' }).click();
+    await expect(page.getByRole('status').filter({ hasText: `#${k}` })).toBeVisible();
+  }
+  expect(errors).toEqual([]);
+});
+
+test('works offline after the first load', async ({ page, context }) => {
+  await page.goto('/');
+  await expect(page.getByText('LIFETIME')).toBeVisible();
+  await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+  await page.waitForTimeout(1000);
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Start a session' })).toBeVisible();
+});
+
+test('losing everything shows game over, and starting over works', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByText('LIFETIME')).toBeVisible();
+  await page.evaluate(() => new Promise<void>((resolve) => {
+    const r = indexedDB.open('garage-game');
+    r.onsuccess = () => {
+      const tx = r.result.transaction('settings', 'readwrite');
+      tx.objectStore('settings').put({ key: 'bankroll', value: { sock: 0, bank: 0, houseLeft: 0, lifetime: -751000, settled: [], gameOver: true, guestUnlocked: false, history: [] } });
+      tx.oncomplete = () => { r.result.close(); resolve(); };
+    };
+  }));
+  await page.reload();
+  await expect(page.getByText('Empty pockets.')).toBeVisible();
+  page.once('dialog', (d) => d.accept());
+  await page.getByRole('button', { name: 'Start over' }).click();
+  await expect(page.getByText('LIFETIME')).toBeVisible();
+  await expect(page.getByText('$1,000')).toBeVisible();
+});

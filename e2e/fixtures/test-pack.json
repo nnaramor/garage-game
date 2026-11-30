@@ -1,0 +1,35 @@
+{
+  "kind": "garage-game/table-pack",
+  "version": 1,
+  "name": "Test table",
+  "profiles": [
+    {
+      "id": "t_stickler",
+      "name": "Stickler",
+      "archetype": "rock",
+      "label": "Corrects everyone",
+      "sliders": { "loose": { "value": 3, "confidence": "med" }, "aggro": { "value": 2, "confidence": "med" } },
+      "banter": {
+        "correctTerm": [
+          { "text": "That wasn't a check-raise." },
+          { "text": "You're not pot committed with that." },
+          { "text": "That's the turn, not the flop." },
+          { "text": "Not a string bet." },
+          { "text": "That's a call, not a raise." }
+        ]
+      }
+    },
+    {
+      "id": "t_moody",
+      "name": "Moody",
+      "archetype": "rock",
+      "initialState": "calm",
+      "states": [
+        { "id": "calm", "name": "Calm", "mods": {}, "exits": [{ "to": "tilted", "on": { "kind": "lostPot", "minBB": 10 }, "p": 1 }] },
+        { "id": "tilted", "name": "Tilted", "mods": { "loose": 3, "aggro": 3 }, "duration": { "min": 3, "max": 5, "then": "calm" }, "exits": [] }
+      ]
+    },
+    { "id": "t_caller", "name": "Caller", "archetype": "station", "sliders": { "loose": { "value": 8, "confidence": "low" }, "sticky": { "value": 9, "confidence": "low" } } },
+    { "id": "t_sharp", "name": "Sharp", "archetype": "TAG", "adapts": { "enabled": true }, "sliders": { "skill": { "value": 9, "confidence": "med" } } }
+  ]
+}
