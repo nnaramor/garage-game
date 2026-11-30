@@ -15,6 +15,8 @@ export interface Settings {
   rules: SessionRules;
   lastRoster: string[];
   lastNeighbors: number;
+  autoNext: boolean;
+  tableStyle: 'garage' | 'cardroom';
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -23,6 +25,8 @@ export const DEFAULT_SETTINGS: Settings = {
   rules: DEFAULT_RULES,
   lastRoster: [],
   lastNeighbors: 0,
+  autoNext: false,
+  tableStyle: 'garage',
 };
 
 export const SPEED_MS: Record<Speed, number> = { slow: 1200, normal: 650, fast: 250 };
@@ -90,7 +94,7 @@ export const useApp = create<AppState>((set, get) => ({
   },
 
   startSession(setup) {
-    const game = new GameController(get().profiles, setup);
+    const game = new GameController(get().profiles, { style: get().settings.tableStyle, ...setup });
     void get().setSettings({ lastRoster: setup.roster, lastNeighbors: setup.neighbors, rules: setup.rules });
     game.startHand();
     set({ game, screen: 'table', tick: get().tick + 1 });

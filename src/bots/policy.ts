@@ -5,6 +5,7 @@ import type { Bucket, Profile, Quirk, SliderValues } from '../profiles/types';
 import { classify, perceivedBucket, type Classified } from './buckets';
 import { OPEN_FACTOR } from './positions';
 import { percentiles } from './preflopOrder';
+import { DEFAULT_STYLE, pickOpenSize, type TableStyle } from './style';
 
 /** A bot's decision as probabilities, so it can be both sampled and inverted into a range. */
 export interface Dist {
@@ -25,6 +26,7 @@ export interface Spot {
   legal: Legal;
   labels: string[];
   bb: number;
+  style?: TableStyle;
 }
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -87,15 +89,18 @@ function preflop(v: SliderValues, spot: Spot, hole: Card[], swagger: boolean): D
   const hist = preflopHistory(hand);
   const aggroW = unit(v.aggro);
   const effStack = me.stack + me.committed;
+  const style = spot.style ?? DEFAULT_STYLE;
 
   if (hist.raises === 0) {
     const play = vpip * posF;
     if (q > play) return { fold: 1, passive: 0, aggressive: 0, raiseTo: 0, note: `outside ${(play * 100).toFixed(0)}% range` };
-    // Passive players limp; aggressive players raise. Stronger hands raise more often.
+    // Passive players limp; aggressive players raise. The best hands raise even at a limpy table.
     const strengthBoost = 1 - q / Math.max(play, 0.01);
-    const pRaise = clamp01(lerp(0.1, 0.95, aggroW) + 0.25 * strengthBoost - (hist.limpers > 0 ? 0.15 : 0));
-    const openBB = skillW >= 0.5 ? 3 + hist.limpers : 2 + Math.floor(noise(hole, 1) * 5) + hist.limpers;
-    const raiseTo = clampRaise((openBB + (v.aggro >= 8 ? 1 : 0)) * bb, legal);
+    const pRaise = clamp01(style.raiseFirstIn * lerp(0.1, 0.95, aggroW) + 0.5 * strengthBoost ** 4 - (hist.limpers > 0 ? 0.05 : 0));
+    // Skilled players stick to the usual size; others pick more erratically from what the table does.
+    const u = skillW >= 0.5 ? 0.3 + 0.2 * noise(hole, 1) : noise(hole, 1);
+    const openBB = pickOpenSize(style, u) + style.perLimper * hist.limpers + (v.aggro >= 8 ? 1 : 0);
+    const raiseTo = clampRaise(openBB * bb, legal);
     return { fold: 0, passive: 1 - pRaise, aggressive: pRaise, raiseTo, note: swagger ? '7-2 swagger' : `in ${(play * 100).toFixed(0)}% range` };
   }
 
@@ -103,16 +108,17 @@ function preflop(v: SliderValues, spot: Spot, hole: Card[], swagger: boolean): D
   if (hist.raises === 1) {
     let cont = vpip * posF * (0.45 + 0.05 * v.sticky);
     if (raiseBB > 4) cont *= Math.pow(4 / raiseBB, 0.3 + skillW); // skilled players respect big raises
+    else if (raiseBB <= 3) cont *= style.cheapCallBoost; // a small raise gets called a lot
     if (label === 'BB') cont *= 1.4;
-    const threeBet = cont * (0.1 + 0.04 * v.aggro);
-    const raiseTo = clampRaise(hand.currentBet * (skillW > 0.5 ? 3 : 2.5 + noise(hole, 2) * 2), legal);
+    const threeBet = cont * (0.1 + 0.04 * v.aggro) * style.threeBet;
+    const raiseTo = clampRaise(hand.currentBet * (skillW > 0.5 ? style.threeBetSize : style.threeBetSize - 0.3 + noise(hole, 2) * 0.8), legal);
     const label2 = `${(cont * 100).toFixed(0)}% calling range`;
     if (q <= threeBet) return { fold: 0, passive: 0.15, aggressive: 0.85, raiseTo, note: '3-bet for value' };
     // Bluff 3-bets: skilled, aggressive players with suited wheel aces.
     const cls = classOf(hole[0], hole[1]);
     const wheelAce = ['A5s', 'A4s', 'A3s', 'A2s'].includes(classLabel(cls));
     if (wheelAce && v.skill >= 6) {
-      const b = (v.bluff / 10) * 0.5;
+      const b = (v.bluff / 10) * 0.5 * style.threeBet;
       return { fold: q <= cont ? 0 : 1 - b, passive: q <= cont ? 1 - b : 0, aggressive: b, raiseTo, note: 'bluff 3-bet candidate' };
     }
     if (q <= cont) return { fold: 0, passive: 1, aggressive: 0, raiseTo, note: label2 };

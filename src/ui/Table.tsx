@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useApp, SPEED_MS, type Speed } from '../store/app';
 import { HERO, type GameController } from '../game/controller';
 import type { Hand, HandEvent } from '../engine/hand';
-import { describe as describeHand } from '../engine/evaluator';
+import { summarize, type HandSummary } from '../coach/handSummary';
 import { CardBack, CardFace, EmptySlot, PosChip, Btn, signed } from './bits';
 
 /** Seat centers on a 390×520 table, slot 0 = you at the bottom, then clockwise (to your left). */
@@ -29,6 +29,22 @@ function lastActionLabel(h: Hand, idx: number): string | null {
   }
   if (h.players[idx].folded) return 'Fold';
   return label;
+}
+
+function wonAmount(h: Hand, idx: number): number {
+  let t = 0;
+  for (const e of h.events) if (e.kind === 'award' && e.player === idx) t += e.amount;
+  return t;
+}
+
+const summaries = new WeakMap<Hand, HandSummary>();
+function summaryFor(game: GameController, h: Hand): HandSummary {
+  let s = summaries.get(h);
+  if (!s) {
+    s = summarize(h, (i) => game.nameOf(h.players[i].playerId), game.heroIdx);
+    summaries.set(h, s);
+  }
+  return s;
 }
 
 function shownCards(h: Hand): Map<number, number[]> {
@@ -115,10 +131,16 @@ function TableArea({ game, hand, tick }: { game: GameController; hand: Hand; tic
   const equity = useMemo(() => (open && !hand.done ? game.liveEquity() : null), [open, game, hand, hand.done, hand.board.length, hand.live.length, tick]); // eslint-disable-line react-hooks/exhaustive-deps
   const potBehind = hand.pot - hand.players.reduce((s, p) => s + p.committed, 0);
   const byseat = new Map(hand.players.map((p, i) => [p.seat, i]));
+  const winning = hand.done && hand.result!.showdown ? summaryFor(game, hand).winningCards : null;
   const btnSlot = (hand.players[hand.btnIdx].seat - heroSeat + 9) % 9;
+  const scale = useFitScale();
 
   return (
-    <div className="relative mx-auto aspect-[390/520] max-h-full w-full min-h-0 flex-1">
+    <div ref={scale.ref} className="relative min-h-0 w-full flex-1 overflow-hidden">
+    <div
+      className="absolute left-1/2 top-0 h-[520px] w-[390px] origin-top"
+      style={{ transform: `translateX(-50%) scale(${scale.k})` }}
+    >
       <div
         className="absolute rounded-[50%] border-[10px] border-[#3b2b1e] shadow-[inset_0_0_30px_rgba(0,0,0,.45)]"
         style={{ left: '6%', right: '6%', top: '8%', bottom: '10%', background: 'radial-gradient(ellipse at center,#22684a 0%,#174a34 70%,#123b2a 100%)' }}
@@ -127,7 +149,7 @@ function TableArea({ game, hand, tick }: { game: GameController; hand: Hand; tic
         Pot ${hand.done ? hand.result!.pots.reduce((t, p) => t + p.amount, 0) : potBehind}
       </div>
       <div className="absolute left-1/2 flex -translate-x-1/2 gap-1.5" style={{ top: `${(222 / 520) * 100}%` }}>
-        {[0, 1, 2, 3, 4].map((k) => (hand.board[k] !== undefined ? <CardFace key={k} c={hand.board[k]} /> : <EmptySlot key={k} />))}
+        {[0, 1, 2, 3, 4].map((k) => (hand.board[k] !== undefined ? <CardFace key={k} c={hand.board[k]} dim={!!winning && !winning.includes(hand.board[k])} /> : <EmptySlot key={k} />))}
       </div>
 
       {/* Dealer button */}
@@ -152,10 +174,25 @@ function TableArea({ game, hand, tick }: { game: GameController; hand: Hand; tic
         const idx = byseat.get(seat);
         return <Seat key={slot} game={game} hand={hand} idx={idx} seatId={s.playerId} stack={idx !== undefined ? hand.players[idx].stack : s.stack} xy={xy} slot={slot} shown={idx !== undefined ? shown.get(idx) : undefined} equity={idx !== undefined && equity ? equity[idx] : null} />;
       })}
-
-      {hand.done && <Outcome game={game} hand={hand} />}
+    </div>
     </div>
   );
+}
+
+/** Scale factor that fits the 390×520 table design into the space available, keeping its proportions. */
+function useFitScale() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [k, setK] = useState(1);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const fit = () => setK(Math.min(el.clientWidth / 390, el.clientHeight / 520, 1.25));
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return { ref, k };
 }
 
 function Seat({ game, hand, idx, seatId, stack, xy, slot, shown, equity }: {
@@ -203,6 +240,9 @@ function Seat({ game, hand, idx, seatId, stack, xy, slot, shown, equity }: {
         <div className="flex h-[18px] items-center gap-1">
           {idx !== undefined && <PosChip label={game.labels[idx]} />}
         </div>
+        {hand.done && idx !== undefined && wonAmount(hand, idx) > 0 && (
+          <span className="absolute -top-4 whitespace-nowrap rounded-full bg-gold px-2 py-[1px] font-display text-[11px] font-bold text-[#1a1208]">+${wonAmount(hand, idx)}</span>
+        )}
         {action && !hand.done && (
           <span className="absolute -top-4 whitespace-nowrap rounded-full bg-[#fbfaf6] px-2 py-[1px] text-[11px] font-semibold text-[#151c19]">{action}</span>
         )}
@@ -217,31 +257,6 @@ function Seat({ game, hand, idx, seatId, stack, xy, slot, shown, equity }: {
   );
 }
 
-function Outcome({ game, hand }: { game: GameController; hand: Hand }) {
-  const r = hand.result!;
-  const lines: string[] = [];
-  const shownValue = (i: number) => {
-    for (const e of hand.events) if (e.kind === 'show' && e.player === i && e.value >= 0) return describeHand(e.value);
-    return '';
-  };
-  r.pots.forEach((pot, k) => {
-    const names = pot.winners.map((w) => game.nameOf(hand.players[w].playerId));
-    const value = r.showdown ? shownValue(pot.winners[0]) : '';
-    const potName = r.pots.length > 1 ? (k === 0 ? 'main pot' : `side pot ${k}`) : 'the pot';
-    lines.push(`${names.join(' and ')} ${names.length > 1 ? 'split' : 'wins'} ${potName} ($${pot.amount})${value ? ` · ${value}` : ''}`);
-  });
-  return (
-    <div className="absolute left-1/2 top-[63%] w-[78%] -translate-x-1/2 rounded-xl bg-[#0a0e0c]/90 px-3 py-2 text-center text-[13px] leading-[18px]">
-      {lines.map((l) => <p key={l}>{l}</p>)}
-      {r.bounties.map((b) => (
-        <p key={b.winner} className="mt-1 font-display font-semibold text-gold">
-          7-2! Everyone pays {game.nameOf(hand.players[b.winner].playerId)} $1
-        </p>
-      ))}
-    </div>
-  );
-}
-
 function ActionPanel({ game, hand, heroTurn, ff, setFf, onNext, bump }: {
   game: GameController; hand: Hand; heroTurn: boolean; ff: boolean; setFf: (v: boolean) => void; onNext: () => void; bump: () => void;
 }) {
@@ -251,12 +266,13 @@ function ActionPanel({ game, hand, heroTurn, ff, setFf, onNext, bump }: {
   const [raiseTo, setRaiseTo] = useState(0);
   useEffect(() => { if (legal) setRaiseTo(legal.minRaiseTo); }, [heroTurn, hand.street]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Auto-advance to the next hand after a short pause.
+  // Auto-advance to the next hand, if turned on in the menu.
+  const autoNext = useApp((st) => st.settings.autoNext);
   useEffect(() => {
-    if (!hand.done) return;
-    const t = window.setTimeout(onNext, 4500);
+    if (!hand.done || !autoNext) return;
+    const t = window.setTimeout(onNext, 6000);
     return () => window.clearTimeout(t);
-  }, [hand.done, hand]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [hand.done, hand, autoNext]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const act = (a: Parameters<GameController['heroAct']>[0]) => { game.heroAct(a); bump(); };
   const skipHand = () => {
@@ -270,17 +286,10 @@ function ActionPanel({ game, hand, heroTurn, ff, setFf, onNext, bump }: {
 
   let body;
   if (hand.done) {
-    const net = hand.result!.net[hi];
     body = (
       <>
-        <div className="flex items-center gap-3">
-          {cards}
-          <div>
-            <p className="font-display text-lg font-semibold">{net > 0 ? `You won ${signed(net)}` : net < 0 ? `You lost $${-net}` : 'Hand over'}</p>
-            <p className="text-sm text-muted">Next hand starts in a moment</p>
-          </div>
-        </div>
-        <Btn kind="primary" className="h-14" onClick={onNext}>Next hand</Btn>
+        <Summary s={summaryFor(game, hand)} cards={cards} />
+        <Btn kind="primary" className="h-14 shrink-0" onClick={onNext}>Next hand</Btn>
       </>
     );
   } else if (heroTurn && legal) {
@@ -352,9 +361,62 @@ function ActionPanel({ game, hand, heroTurn, ff, setFf, onNext, bump }: {
   );
 }
 
+function Summary({ s, cards }: { s: HandSummary; cards: ReactNode }) {
+  const [recap, setRecap] = useState(false);
+  const h = s.hero;
+  const heroLine = h.won > 0
+    ? `You won $${h.won}${h.net !== h.won ? ` (${signed(h.net)} after what you put in)` : ''}`
+    : h.folded
+      ? `You folded ${h.foldStreet === 'preflop' ? 'before the flop' : `on the ${h.foldStreet}`} (${signed(h.net)})`
+      : `You lost $${-h.net}`;
+  return (
+    <div className="flex max-h-[46dvh] flex-col gap-2 overflow-y-auto">
+      <div className="flex items-center gap-3">
+        {cards}
+        <div>
+          <p className={`font-display text-lg font-semibold ${h.net > 0 ? 'text-[#7fe0a8]' : h.net < 0 ? 'text-[#ff9d90]' : ''}`}>{heroLine}</p>
+          <p className="text-[13px] leading-[18px] text-muted">{s.ended}</p>
+        </div>
+      </div>
+      <div className="rounded-xl bg-raised p-3 text-sm leading-5">
+        <p className="font-semibold">{s.headline}.</p>
+        {s.why && <p className="mt-1 text-[#cfd9d3]">{s.why}</p>}
+        {s.bounties.map((b) => (
+          <p key={b.winner} className="mt-1 font-display font-semibold text-gold">7-2! Everyone pays {b.winner === 'You' ? 'you' : b.winner} $1.</p>
+        ))}
+        {s.shown.length > 0 && (
+          <ul className="mt-2 flex flex-col gap-1.5">
+            {s.shown.map((x) => (
+              <li key={x.idx} className="flex items-center gap-2">
+                <span className="w-14 shrink-0 truncate text-[13px] font-semibold">{x.name}</span>
+                <span className="flex gap-0.5">{x.cards.map((c) => <CardFace key={c} c={c} size="sm" />)}</span>
+                <span className={`text-[13px] ${x.won > 0 ? 'text-gold' : 'text-muted'}`}>{x.desc}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <button onClick={() => setRecap(!recap)} className="mt-2 min-h-9 text-[13px] font-semibold text-gold" aria-expanded={recap}>
+          {recap ? 'Hide' : 'Show'} the hand, street by street
+        </button>
+        {recap && (
+          <ol className="mt-1 flex flex-col gap-1 text-[13px] text-[#cfd9d3]">
+            {s.recap.map((r) => (
+              <li key={r.street}>
+                <span className="font-display font-semibold text-ink">{r.street === 'preflop' ? 'Before the flop' : r.street[0].toUpperCase() + r.street.slice(1)}:</span> {r.text}
+              </li>
+            ))}
+          </ol>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function Menu({ speed, fourColor, onSpeed, onFourColor, onClose, onHome, onEnd }: {
   speed: Speed; fourColor: boolean; onSpeed: (s: Speed) => void; onFourColor: (v: boolean) => void; onClose: () => void; onHome: () => void; onEnd: () => void;
 }) {
+  const autoNext = useApp((st) => st.settings.autoNext);
+  const setSettings = useApp((st) => st.setSettings);
   return (
     <div className="fixed inset-0 z-20 flex items-end bg-black/60" onClick={onClose}>
       <div className="mx-auto flex w-full max-w-[520px] flex-col gap-3 rounded-t-2xl border-t border-line bg-surface p-4 pb-[max(20px,env(safe-area-inset-bottom))]" onClick={(e) => e.stopPropagation()}>
@@ -368,6 +430,10 @@ function Menu({ speed, fourColor, onSpeed, onFourColor, onClose, onHome, onEnd }
         <label className="flex min-h-12 items-center justify-between rounded-xl border border-line bg-raised px-3">
           <span>Four-color deck</span>
           <input type="checkbox" checked={fourColor} onChange={(e) => onFourColor(e.target.checked)} className="h-6 w-6 accent-[#e8b64c]" />
+        </label>
+        <label className="flex min-h-12 items-center justify-between rounded-xl border border-line bg-raised px-3">
+          <span>Deal the next hand automatically</span>
+          <input type="checkbox" checked={autoNext} onChange={(e) => void setSettings({ autoNext: e.target.checked })} className="h-6 w-6 accent-[#e8b64c]" />
         </label>
         <Btn onClick={onHome}>Pause and go home</Btn>
         <Btn kind="primary" onClick={onEnd}>End session and see results</Btn>

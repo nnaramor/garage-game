@@ -7,6 +7,7 @@ import { dealBot, decide, type BotHandState } from '../bots/bot';
 import { positionLabels } from '../bots/positions';
 import { newRuntime, afterHand, currentState, effectiveSliders, type BotRuntime } from '../bots/runtime';
 import { rollNeighbor } from '../profiles/neighbor';
+import { TABLE_STYLES, type TableStyle } from '../bots/style';
 import type { Profile } from '../profiles/types';
 import { ENGINE_VERSION, type HandRecord, type InfoMode, type SessionRecord } from '../db/records';
 
@@ -19,6 +20,8 @@ export interface SessionSetup {
   neighbors: number;
   mode: InfoMode;
   rules: SessionRules;
+  /** How the table plays preflop. Default: home game. */
+  style?: TableStyle['id'];
   seed?: number;
 }
 
@@ -35,6 +38,7 @@ export interface StateChange {
 export class GameController {
   readonly session: Session;
   readonly mode: InfoMode;
+  readonly style: TableStyle;
   readonly profiles = new Map<string, Profile>();
   readonly runtimes = new Map<string, BotRuntime>();
   readonly record: SessionRecord;
@@ -67,6 +71,7 @@ export class GameController {
       this.runtimes.set(p.id, newRuntime(p, rng));
     }
     this.mode = setup.mode;
+    this.style = TABLE_STYLES[setup.style ?? 'garage'];
     this.session = new Session(
       setup.rules,
       seats.flatMap((id, seat) => (id ? [{ playerId: id, seat }] : [])),
@@ -149,7 +154,7 @@ export class GameController {
     const i = h.toAct;
     const id = h.players[i].playerId;
     if (id === HERO) throw new Error("It's your turn");
-    const { action } = decide(h, i, this.labels, this.profiles.get(id)!, this.runtimes.get(id)!, this.botStates.get(id)!, this.botRng);
+    const { action } = decide(h, i, this.labels, this.profiles.get(id)!, this.runtimes.get(id)!, this.botStates.get(id)!, this.botRng, this.style);
     this.noteVoluntary(i, action);
     h.act(action);
     return action;

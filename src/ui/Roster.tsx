@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useApp } from '../store/app';
 import type { InfoMode } from '../db/records';
 import { ARCHETYPE_LABELS } from '../profiles/types';
+import { TABLE_STYLES } from '../bots/style';
 import { Btn, Screen } from './bits';
 
 const MODES: { id: InfoMode; name: string; desc: string; ready: boolean }[] = [
@@ -76,6 +77,21 @@ export function Roster() {
           >
             <span className="font-semibold">{m.name}</span>
             <span className="text-xs text-muted">{m.desc}</span>
+          </button>
+        ))}
+      </fieldset>
+
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-2 font-display text-xs tracking-[.1em] text-gold">TABLE STYLE</legend>
+        {Object.values(TABLE_STYLES).map((st) => (
+          <button
+            key={st.id}
+            onClick={() => void setSettings({ tableStyle: st.id })}
+            aria-pressed={settings.tableStyle === st.id}
+            className={`flex min-h-12 flex-col items-start justify-center rounded-xl border px-3 py-2 text-left ${settings.tableStyle === st.id ? 'border-gold bg-[#2a2312]' : 'border-line bg-raised'}`}
+          >
+            <span className="font-semibold">{st.name}</span>
+            <span className="text-xs text-muted">{st.description}</span>
           </button>
         ))}
       </fieldset>
