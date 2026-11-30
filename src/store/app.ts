@@ -29,6 +29,8 @@ export const SPEED_MS: Record<Speed, number> = { slow: 1200, normal: 650, fast: 
 
 interface AppState {
   ready: boolean;
+  /** Set when a new version of the app is downloaded; calling it reloads into the new version. */
+  updateReady: (() => void) | null;
   persisted: boolean;
   backupDays: number | null;
   handsStored: number;
@@ -51,6 +53,7 @@ interface AppState {
 
 export const useApp = create<AppState>((set, get) => ({
   ready: false,
+  updateReady: null,
   persisted: false,
   backupDays: null,
   handsStored: 0,

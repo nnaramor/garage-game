@@ -295,7 +295,7 @@ function ActionPanel({ game, hand, heroTurn, ff, setFf, onNext, bump }: {
           {cards}
           <div className="flex flex-col gap-0.5">
             <span className="text-[13px] text-muted">{hand.street[0].toUpperCase() + hand.street.slice(1)} · {game.labels[hi]}</span>
-            <span className="font-display text-base font-semibold">{legal.canCheck ? 'Check or bet' : `To call $${legal.callAmount}`} · pot ${pot}</span>
+            <span className="font-display text-base font-semibold">{legal.canCheck ? (isBet ? 'Check or bet' : 'Check or raise') : `To call $${legal.callAmount}`} · pot ${pot}</span>
             {!legal.canCheck && hand.street !== 'preflop' && <span className="text-xs text-muted">Calling needs {Math.round((legal.callAmount / (pot + legal.callAmount)) * 100)}% equity</span>}
           </div>
         </div>

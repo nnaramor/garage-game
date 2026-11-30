@@ -3,7 +3,7 @@ import { backupNow } from '../db/backup';
 import { Btn } from './bits';
 
 export function Home() {
-  const { go, profiles, backupDays, handsStored, persisted, game } = useApp();
+  const { go, profiles, backupDays, handsStored, persisted, game, updateReady } = useApp();
   const nudge = handsStored >= 30 && (backupDays === null || backupDays >= 14);
   const onlyPlaceholders = profiles.every((p) => p.id.startsWith('ph_'));
   return (
@@ -13,6 +13,12 @@ export function Home() {
         <h1 className="mt-1 font-display text-4xl font-bold">Garage Game</h1>
         <p className="mt-2 text-[15px] leading-6 text-muted">Practice against the people you actually play with.</p>
       </div>
+
+      {updateReady && (
+        <button onClick={updateReady} className="rounded-xl border border-[#2e6648] bg-[#12291d] p-3 text-left text-sm text-[#7fe0a8]">
+          A new version is ready. Tap to update.
+        </button>
+      )}
 
       {nudge && (
         <div className="rounded-xl border border-[#6e5a26] bg-[#2a2312] p-4">
