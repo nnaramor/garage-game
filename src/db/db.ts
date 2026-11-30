@@ -2,6 +2,7 @@ import Dexie, { type Table } from 'dexie';
 import type { Profile } from '../profiles/types';
 import type { HandRecord, SessionRecord } from './records';
 import type { AnswerRecord } from '../training/skills';
+import type { RealHand } from '../profiles/realHands';
 
 export interface ProfileHistoryRow {
   id?: number;
@@ -24,6 +25,7 @@ export class GarageDB extends Dexie {
   hands!: Table<HandRecord, string>;
   settings!: Table<SettingRow, string>;
   answers!: Table<AnswerRecord, number>;
+  realHands!: Table<RealHand, number>;
 
   constructor(name = 'garage-game') {
     super(name);
@@ -36,6 +38,9 @@ export class GarageDB extends Dexie {
     });
     this.version(2).stores({
       answers: '++id, skill, date, sessionId, villainId',
+    });
+    this.version(3).stores({
+      realHands: '++id, profileId, date',
     });
   }
 }

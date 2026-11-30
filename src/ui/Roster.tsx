@@ -3,6 +3,10 @@ import { useApp } from '../store/app';
 import type { InfoMode } from '../db/records';
 import { ARCHETYPE_LABELS } from '../profiles/types';
 import { TABLE_STYLES } from '../bots/style';
+import { db } from '../db/db';
+import type { HandRecord } from '../db/records';
+import { heroNumbers } from '../hero/stats';
+import { mirrorProfile } from '../hero/mirror';
 import { Btn, Screen } from './bits';
 
 const MODES: { id: InfoMode; name: string; desc: string; ready: boolean }[] = [
@@ -17,7 +21,8 @@ export function Roster() {
   const [neighbors, setNeighbors] = useState(settings.lastNeighbors);
   const [mode, setMode] = useState<InfoMode>('readcheck');
   const [rebuyBelow, setRebuyBelow] = useState(settings.rules.rebuyBelow);
-  const total = picked.size + neighbors;
+  const [mirror, setMirror] = useState(false);
+  const total = picked.size + neighbors + (mirror ? 1 : 0);
   const full = total >= 8;
 
   const toggle = (id: string) => {
@@ -64,6 +69,14 @@ export function Roster() {
           <button aria-label="More neighbors" disabled={full} onClick={() => setNeighbors(neighbors + 1)} className="h-11 w-11 rounded-full border border-line text-xl disabled:opacity-40">+</button>
         </div>
       </div>
+
+      <label className={`flex items-center justify-between rounded-xl border px-3 py-2 ${mirror ? 'border-gold bg-[#2a2312]' : 'border-line bg-raised'}`}>
+        <span>
+          <span className="block font-semibold">Mirror seat</span>
+          <span className="block text-xs text-muted">A bot that plays like you, built from your hands. See what the good players see.</span>
+        </span>
+        <input type="checkbox" checked={mirror} disabled={!mirror && full} onChange={(e) => setMirror(e.target.checked)} className="h-6 w-6 shrink-0 accent-[#e8b64c]" />
+      </label>
 
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-2 font-display text-xs tracking-[.1em] text-gold">MODE</legend>
@@ -117,7 +130,10 @@ export function Roster() {
         onClick={() => {
           const rules = { ...settings.rules, rebuyBelow };
           void setSettings({ rules });
-          startSession({ roster: [...picked], neighbors, mode, rules });
+          void (async () => {
+            const extra = mirror ? [mirrorProfile(heroNumbers((await db.hands.toArray()) as HandRecord[]))] : [];
+            startSession({ roster: [...picked, ...extra.map((x) => x.id)], neighbors, mode, rules }, extra);
+          })();
         }}
       >
         Take a seat

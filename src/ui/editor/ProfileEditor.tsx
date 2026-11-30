@@ -1,0 +1,93 @@
+import { useEffect, useState } from 'react';
+import { useApp } from '../../store/app';
+import { db } from '../../db/db';
+import { blankProfile, saveProfile } from '../../profiles/edit';
+import { initialsOf } from '../../profiles/build';
+import { ARCHETYPE_LABELS, SLIDER_HELP, SLIDER_KEYS, SLIDER_LABELS, type Archetype, type Confidence, type Profile } from '../../profiles/types';
+import { Btn, Screen } from '../bits';
+import { Chips, Section, Step, TextField, Toggle } from './fields';
+import { QuirkEditor } from './QuirkEditor';
+import { StateEditor } from './StateEditor';
+import { BanterEditor } from './BanterEditor';
+
+const ARCHETYPES = (Object.keys(ARCHETYPE_LABELS) as Archetype[]).map((a) => [a, ARCHETYPE_LABELS[a]] as [Archetype, string]);
+const CONF: [Confidence, string][] = [['low', 'Low'], ['med', 'Med'], ['high', 'High']];
+
+/** Edit a character sheet. Nothing is saved until you tap Save. */
+export function ProfileEditor() {
+  const { editingId, go, reloadProfiles } = useApp();
+  const [p, setP] = useState<Profile | null>(null);
+  const [isNew, setIsNew] = useState(false);
+
+  useEffect(() => {
+    void (async () => {
+      const existing = editingId ? await db.profiles.get(editingId) : undefined;
+      setIsNew(!existing);
+      setP(existing ? structuredClone(existing) : blankProfile('New player'));
+    })();
+  }, [editingId]);
+
+  if (!p) return null;
+  const up = (patch: Partial<Profile>) => setP({ ...p, ...patch });
+
+  const save = async () => {
+    await saveProfile({ ...p, name: p.name.trim() || 'New player', initials: initialsOf(p.name.trim() || 'New player') }, isNew ? 'Created' : 'Edited');
+    await reloadProfiles();
+    go('players');
+  };
+
+  return (
+    <Screen title={isNew ? 'New player' : `Edit ${p.name}`} back={() => go('players')}>
+      <Section title="WHO">
+        <div className="flex flex-col gap-3">
+          <TextField label="Name" value={p.name} set={(v) => up({ name: v })} />
+          <TextField label="One-line description" value={p.label ?? ''} set={(v) => up({ label: v })} placeholder="e.g. Few hands, played big" />
+          <div>
+            <span className="text-xs text-muted">Type</span>
+            <div className="mt-1"><Chips options={ARCHETYPES} value={p.archetype} set={(v) => up({ archetype: v })} label="Type" /></div>
+          </div>
+        </div>
+      </Section>
+
+      <Section title="STATS">
+        <p className="mb-2 text-xs text-muted">1 to 10, and how sure you are of each read. Less sure means his real play drifts further from it each session.</p>
+        {SLIDER_KEYS.map((k) => (
+          <div key={k} className="border-b border-[#22302a] py-2.5 last:border-0">
+            <div className="flex items-center justify-between gap-2">
+              <span>
+                <span className="block text-sm font-medium">{SLIDER_LABELS[k]}</span>
+                <span className="block text-xs text-muted">{SLIDER_HELP[k]}</span>
+              </span>
+              <Step label={SLIDER_LABELS[k]} value={p.sliders[k].value} set={(v) => up({ sliders: { ...p.sliders, [k]: { ...p.sliders[k], value: v } } })} />
+            </div>
+            <div className="mt-1.5"><Chips options={CONF} value={p.sliders[k].confidence} label={`How sure: ${SLIDER_LABELS[k]}`} set={(c) => up({ sliders: { ...p.sliders, [k]: { ...p.sliders[k], confidence: c } } })} /></div>
+          </div>
+        ))}
+        <Toggle label="Hidden drift" help="His real settings vary a little from your read each session" on={p.drift} set={(v) => up({ drift: v })} />
+        <Toggle label="Adapts to you" help="Notices your habits during a session (needs skill 6+)" on={p.adapts.enabled} set={(v) => up({ adapts: { ...p.adapts, enabled: v } })} />
+        {p.adapts.enabled && p.states.length > 1 && (
+          <label className="flex items-center justify-between py-1 text-sm">
+            <span>Only when he's</span>
+            <select
+              value={p.adapts.requiresState ?? ''}
+              onChange={(e) => up({ adapts: { enabled: true, requiresState: e.target.value || undefined } })}
+              className="h-10 rounded-lg border border-line bg-surface px-2"
+            >
+              <option value="">In any mood</option>
+              {p.states.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </select>
+          </label>
+        )}
+      </Section>
+
+      <QuirkEditor quirks={p.quirks} set={(quirks) => up({ quirks })} />
+      <StateEditor states={p.states} initial={p.initialState} set={(states, initialState) => up({ states, initialState })} />
+      <BanterEditor banter={p.banter} states={p.states} set={(banter) => up({ banter })} />
+
+      <div className="sticky bottom-[max(12px,env(safe-area-inset-bottom))] grid grid-cols-[1fr_2fr] gap-2">
+        <Btn className="h-14" onClick={() => go('players')}>Cancel</Btn>
+        <Btn kind="primary" className="h-14 shadow-lg" onClick={() => void save()}>Save</Btn>
+      </div>
+    </Screen>
+  );
+}

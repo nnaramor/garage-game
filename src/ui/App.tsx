@@ -9,6 +9,9 @@ import { Data } from './Data';
 import { Progress } from './Progress';
 import { Hero } from './Hero';
 import { Broke } from './Bankroll';
+import { ProfileEditor } from './editor/ProfileEditor';
+import { LogHand } from './LogHand';
+import { Luck } from './Luck';
 
 export function App() {
   const { ready, screen, init } = useApp();
@@ -23,6 +26,9 @@ export function App() {
     case 'progress': return <Progress />;
     case 'hero': return <Hero />;
     case 'broke': return <Broke />;
+    case 'editor': return <ProfileEditor />;
+    case 'logHand': return <LogHand />;
+    case 'luck': return <Luck />;
     default: return <Home />;
   }
 }

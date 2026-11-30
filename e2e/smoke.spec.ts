@@ -59,7 +59,9 @@ test('plays a read-check session end to end and gets an assessment', async ({ pa
   await page.getByRole('button', { name: 'Menu' }).click();
   await page.getByRole('button', { name: 'Every' }).click();
   await page.mouse.click(195, 80);
-  const reveals = await play(page, 220);
+  let reveals = await play(page, 220);
+  // Finish any checkpoint that's still open before leaving the table.
+  for (let i = 0; i < 10 && (await page.getByRole('dialog').count()); i++) reveals += await play(page, 1);
   expect(reveals).toBeGreaterThan(0);
   await page.getByRole('button', { name: 'Menu' }).click();
   await page.getByRole('button', { name: 'End session and see results' }).click();

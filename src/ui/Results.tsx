@@ -1,6 +1,9 @@
+import { useState } from 'react';
 import { useApp } from '../store/app';
+import { newId } from '../profiles/build';
+import { saveProfile } from '../profiles/edit';
 import { HERO } from '../game/controller';
-import { SLIDER_KEYS, SLIDER_LABELS, ARCHETYPE_LABELS, type Archetype } from '../profiles/types';
+import { SLIDER_KEYS, SLIDER_LABELS, ARCHETYPE_LABELS, type Archetype, type Profile, type SliderValues } from '../profiles/types';
 import { Btn, Screen, signed } from './bits';
 import { Assessment } from './Assessment';
 import { BankNote } from './Bankroll';
@@ -50,6 +53,7 @@ export function Results() {
                     <span className="ml-2 text-sm font-normal text-gold">was a {ARCHETYPE_LABELS[profile.hiddenArchetype as Archetype].toLowerCase()}</span>
                   )}
                 </p>
+                {profile.neighbor && <KeepNeighbor profile={profile} real={real} />}
                 {profile.neighbor ? (
                   <p className="mt-1 text-sm text-muted">
                     {SLIDER_KEYS.slice(0, 5).map((k) => `${SLIDER_LABELS[k]} ${real[k]}`).join(' · ')}
@@ -73,4 +77,28 @@ export function Results() {
       <Btn kind="primary" className="h-14" onClick={() => go(useApp.getState().bankroll.gameOver ? 'broke' : 'home')}>Done</Btn>
     </Screen>
   );
+}
+
+/** Save a random neighbor as a regular, with the settings he really played. You still have to read him. */
+function KeepNeighbor({ profile, real }: { profile: Profile; real: SliderValues }) {
+  const [kept, setKept] = useState(false);
+  const keep = async () => {
+    const id = newId('p');
+    const p: Profile = {
+      ...profile,
+      id,
+      neighbor: false,
+      hiddenArchetype: undefined,
+      archetype: 'unknown',
+      drift: true,
+      label: `Neighbor, sat in on ${new Date().toISOString().slice(0, 10)}`,
+      sliders: Object.fromEntries(SLIDER_KEYS.map((k) => [k, { value: Math.round(real[k]), confidence: 'low' as const }])) as Profile['sliders'],
+    };
+    await saveProfile(p, 'Kept a neighbor');
+    await useApp.getState().reloadProfiles();
+    setKept(true);
+  };
+  return kept
+    ? <p className="mt-2 text-sm text-[#7fe0a8]">Saved to your players.</p>
+    : <button onClick={() => void keep()} className="mt-2 min-h-10 rounded-full border border-gold px-3 text-sm font-semibold text-gold">Keep this player</button>;
 }

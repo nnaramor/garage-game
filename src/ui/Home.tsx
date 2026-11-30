@@ -47,6 +47,7 @@ export function Home() {
           <Btn kind="primary" className="h-16 text-lg" onClick={() => go('roster')}>Start a session</Btn>
         )}
         <Btn onClick={() => go('progress')}>Your progress</Btn>
+        <Btn onClick={() => { useApp.setState({ logFor: null }); go('logHand'); }}>Log a real hand</Btn>
         <Btn onClick={() => go('players')}>Players ({profiles.length})</Btn>
         <Btn onClick={() => go('data')}>Backup and import</Btn>
       </div>

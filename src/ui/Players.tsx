@@ -1,38 +1,83 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useApp } from '../store/app';
+import { db, type ProfileHistoryRow } from '../db/db';
+import { duplicateProfile, historyOf, saveProfile } from '../profiles/edit';
 import { SLIDER_KEYS, SLIDER_LABELS, SLIDER_HELP, ARCHETYPE_LABELS, type Profile } from '../profiles/types';
-import { Screen } from './bits';
+import { Btn, Screen } from './bits';
 
 const CONF = { low: 'Low', med: 'Med', high: 'High' };
 
 export function Players() {
-  const { profiles, go } = useApp();
-  const [open, setOpen] = useState<Profile | null>(null);
-  if (open) return <Sheet p={open} back={() => setOpen(null)} />;
+  const { allProfiles, go, showRetired } = useApp();
+  const [openId, setOpenId] = useState<string | null>(null);
+  const open = allProfiles.find((p) => p.id === openId);
+  if (open) return <Sheet p={open} back={() => setOpenId(null)} />;
+  const list = allProfiles.filter((p) => showRetired || !p.retired);
   return (
     <Screen title="Players" back={() => go('home')}>
-      <p className="-mt-2 text-sm text-muted">Tap a player to see their character sheet. Editing comes in a later phase.</p>
+      <div className="grid grid-cols-2 gap-2">
+        <Btn onClick={() => { useApp.setState({ editingId: null }); go('editor'); }}>New player</Btn>
+        <Btn onClick={() => go('luck')}>Luck ledger</Btn>
+      </div>
       <ul className="flex flex-col gap-2">
-        {profiles.map((p) => (
+        {list.map((p) => (
           <li key={p.id}>
-            <button onClick={() => setOpen(p)} className="flex min-h-14 w-full items-center gap-3 rounded-xl border border-line bg-raised px-3 text-left">
+            <button onClick={() => setOpenId(p.id)} className={`flex min-h-14 w-full items-center gap-3 rounded-xl border border-line bg-raised px-3 text-left ${p.retired ? 'opacity-50' : ''}`}>
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-[#4b6157] bg-[#26332d] font-display text-sm font-semibold">{p.initials}</span>
               <span>
-                <span className="block font-semibold">{p.name}</span>
+                <span className="block font-semibold">{p.name}{p.retired ? ' (retired)' : ''}</span>
                 <span className="block text-xs text-muted">{ARCHETYPE_LABELS[p.archetype]}{p.label ? ` · ${p.label}` : ''}</span>
               </span>
             </button>
           </li>
         ))}
       </ul>
+      <label className="flex min-h-12 items-center justify-between rounded-xl border border-line bg-raised px-3 text-sm">
+        <span>Show retired players</span>
+        <input type="checkbox" checked={showRetired} onChange={(e) => useApp.setState({ showRetired: e.target.checked })} className="h-6 w-6 accent-[#e8b64c]" />
+      </label>
     </Screen>
   );
 }
 
+function describeChange(field: string, [a, b]: [unknown, unknown]): string {
+  const m = field.match(/^sliders\.(\w+)\.(value|confidence)$/);
+  if (m) {
+    const name = SLIDER_LABELS[m[1] as keyof typeof SLIDER_LABELS] ?? m[1];
+    return m[2] === 'value' ? `${name} ${a} → ${b}` : `${name}: ${a} → ${b} sure`;
+  }
+  if (field === 'archetype') return `Type ${ARCHETYPE_LABELS[a as keyof typeof ARCHETYPE_LABELS]} → ${ARCHETYPE_LABELS[b as keyof typeof ARCHETYPE_LABELS]}`;
+  return `${field}: "${a}" → "${b}"`;
+}
+
 function Sheet({ p, back }: { p: Profile; back: () => void }) {
+  const { go, reloadProfiles } = useApp();
+  const [history, setHistory] = useState<ProfileHistoryRow[]>([]);
+  useEffect(() => { void historyOf(p.id).then(setHistory); }, [p.id, p.updatedAt]);
+
+  const duplicate = async () => {
+    const name = window.prompt('Name for the copy', `${p.name} (copy)`);
+    if (!name) return;
+    const copy = duplicateProfile(p, name.trim());
+    await db.profiles.put(copy);
+    await reloadProfiles();
+    useApp.setState({ editingId: copy.id });
+    go('editor');
+  };
+  const retire = async () => {
+    await saveProfile({ ...p, retired: !p.retired }, p.retired ? 'Brought back' : 'Retired');
+    await reloadProfiles();
+  };
+
   return (
     <Screen title={p.name} kicker={ARCHETYPE_LABELS[p.archetype].toUpperCase()} back={back}>
       {p.label && <p className="-mt-2 text-muted">"{p.label}"</p>}
+      <div className="grid grid-cols-2 gap-2">
+        <Btn kind="primary" onClick={() => { useApp.setState({ editingId: p.id }); go('editor'); }}>Edit</Btn>
+        <Btn onClick={() => { useApp.setState({ logFor: p.id }); go('logHand'); }}>Log a real hand</Btn>
+        <Btn onClick={() => void duplicate()}>Duplicate</Btn>
+        <Btn onClick={() => void retire()}>{p.retired ? 'Bring back' : 'Retire'}</Btn>
+      </div>
       <section className="rounded-2xl border border-[#22302a] bg-surface p-4">
         <h2 className="mb-2 font-display text-xs tracking-[.1em] text-gold">STATS</h2>
         {SLIDER_KEYS.map((k) => {
@@ -48,25 +93,11 @@ function Sheet({ p, back }: { p: Profile; back: () => void }) {
             </div>
           );
         })}
-        <p className="mt-2 text-xs text-[#8fa198]">Right column: how sure you are of each read.</p>
       </section>
       {p.states.length > 0 && (
         <section className="rounded-2xl border border-[#22302a] bg-surface p-4">
-          <h2 className="mb-2 font-display text-xs tracking-[.1em] text-gold">STATES</h2>
-          <div className="flex flex-col gap-2">
-            {p.states.map((s) => (
-              <div key={s.id} className="rounded-xl bg-raised p-3">
-                <p className="font-display font-semibold">{s.name}{(p.initialState ?? p.states[0].id) === s.id ? <span className="ml-2 text-xs font-normal text-muted">starts here</span> : null}</p>
-                <p className="mt-1 text-xs text-[#cfd9d3]">
-                  {Object.entries(s.mods).map(([k, v]) => `${SLIDER_LABELS[k as keyof typeof SLIDER_LABELS]} ${v! > 0 ? '+' : ''}${v}`).join(' · ') || 'No changes'}
-                </p>
-                <p className="mt-1 text-xs text-muted">
-                  {s.duration && `Lasts ${s.duration.min}–${s.duration.max} hands. `}
-                  {s.exits.map((e) => `→ ${p.states.find((x) => x.id === e.to)?.name}: ${triggerText(e.on)} (${Math.round(e.p * 100)}%)`).join(' ')}
-                </p>
-              </div>
-            ))}
-          </div>
+          <h2 className="mb-2 font-display text-xs tracking-[.1em] text-gold">MOODS</h2>
+          <ul className="text-sm">{p.states.map((s) => <li key={s.id}>{s.name}{(p.initialState ?? p.states[0].id) === s.id ? ' (starts here)' : ''}</li>)}</ul>
         </section>
       )}
       {p.quirks.length > 0 && (
@@ -75,23 +106,27 @@ function Sheet({ p, back }: { p: Profile; back: () => void }) {
           <ul className="list-disc pl-5 text-sm">{p.quirks.map((q) => <li key={q.id}>{q.label}</li>)}</ul>
         </section>
       )}
-      {p.notes.length > 0 && (
-        <section className="rounded-2xl border border-[#22302a] bg-surface p-4">
-          <h2 className="mb-2 font-display text-xs tracking-[.1em] text-gold">NOTES</h2>
-          {p.notes.map((n) => <p key={n.date + n.text} className="text-sm"><span className="text-muted">{n.date.slice(0, 10)} · </span>{n.text}</p>)}
-        </section>
-      )}
+      <section className="rounded-2xl border border-[#22302a] bg-surface p-4">
+        <h2 className="mb-2 font-display text-xs tracking-[.1em] text-gold">NOTES</h2>
+        {p.notes.length === 0 ? <p className="text-sm text-muted">No notes yet. Log a real hand to add one.</p> : (
+          <ul className="flex flex-col gap-1.5 text-sm">
+            {[...p.notes].reverse().map((n, k) => <li key={k}><span className="text-muted">{n.date.slice(0, 10)} · </span>{n.text}</li>)}
+          </ul>
+        )}
+      </section>
+      <section className="rounded-2xl border border-[#22302a] bg-surface p-4">
+        <h2 className="mb-2 font-display text-xs tracking-[.1em] text-gold">HOW YOUR READ HAS CHANGED</h2>
+        {history.length === 0 ? <p className="text-sm text-muted">No changes yet.</p> : (
+          <ul className="flex flex-col gap-2 text-sm">
+            {history.map((h) => (
+              <li key={h.id}>
+                <span className="text-muted">{h.date.slice(0, 10)}{h.reason ? ` · ${h.reason}` : ''}</span>
+                <span className="block">{Object.entries(h.changes).map(([f, c]) => describeChange(f, c)).join(', ')}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </Screen>
   );
-}
-
-function triggerText(t: Profile['states'][number]['exits'][number]['on']): string {
-  switch (t.kind) {
-    case 'perHand': return 'each hand';
-    case 'lostPot': return `loses ${t.minBB}+ big blinds`;
-    case 'wonPot': return `wins ${t.minBB}+ big blinds`;
-    case 'badBeat': return 'after a bad beat';
-    case 'foldStreak': return `after folding ${t.n} in a row`;
-    case 'heroChat': return `when you ${t.chat}`;
-  }
 }

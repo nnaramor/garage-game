@@ -10,7 +10,7 @@ import { applySession, freshBankroll, resetBankroll, type Bankroll, type BankEve
 import { guestProfile } from '../bankroll/guest';
 import { HERO } from '../game/controller';
 
-export type Screen = 'home' | 'roster' | 'table' | 'results' | 'players' | 'data' | 'progress' | 'hero' | 'broke';
+export type Screen = 'home' | 'roster' | 'table' | 'results' | 'players' | 'data' | 'progress' | 'hero' | 'broke' | 'editor' | 'logHand' | 'luck';
 export type CheckpointFreq = 'every' | 'big' | 'random' | 'off';
 export type Speed = 'slow' | 'normal' | 'fast';
 
@@ -60,6 +60,13 @@ interface AppState {
   /** Your checkpoint answers, oldest first. */
   answers: AnswerRecord[];
   bankroll: Bankroll;
+  /** Profile open in the editor (null = new player). */
+  editingId: string | null;
+  /** Player preselected in the real-hand log. */
+  logFor: string | null;
+  /** Include retired players in lists. */
+  showRetired: boolean;
+  allProfiles: Profile[];
   /** What happened to your money at the end of the last session. */
   bankNote: { before: Bankroll; after: Bankroll; events: BankEvent[] } | null;
   resetMoney(): Promise<void>;
@@ -68,7 +75,7 @@ interface AppState {
   go(s: Screen): void;
   reloadProfiles(): Promise<void>;
   setSettings(p: Partial<Settings>): Promise<void>;
-  startSession(setup: SessionSetup): void;
+  startSession(setup: SessionSetup, extra?: Profile[]): void;
   bump(): void;
   saveHand(): Promise<void>;
   endSession(): Promise<void>;
@@ -88,6 +95,10 @@ export const useApp = create<AppState>((set, get) => ({
   results: null,
   answers: [],
   bankroll: freshBankroll(),
+  editingId: null,
+  logFor: null,
+  showRetired: false,
+  allProfiles: [],
   bankNote: null,
 
   async init() {
@@ -113,8 +124,9 @@ export const useApp = create<AppState>((set, get) => ({
   },
 
   async reloadProfiles() {
-    const profiles = (await db.profiles.toArray()).filter((p) => !p.retired).sort((a, b) => a.name.localeCompare(b.name));
-    set({ profiles, backupDays: await daysSinceBackup(), handsStored: await db.hands.count() });
+    const all = (await db.profiles.toArray()).sort((a, b) => a.name.localeCompare(b.name));
+    const profiles = all.filter((p) => !p.retired);
+    set({ profiles, allProfiles: all, backupDays: await daysSinceBackup(), handsStored: await db.hands.count() });
   },
 
   async setSettings(p) {
@@ -123,8 +135,8 @@ export const useApp = create<AppState>((set, get) => ({
     await db.settings.put({ key: 'settings', value: settings });
   },
 
-  startSession(setup) {
-    const game = new GameController(get().profiles, { style: get().settings.tableStyle, ...setup });
+  startSession(setup, extra = []) {
+    const game = new GameController([...get().profiles, ...extra], { style: get().settings.tableStyle, ...setup });
     void get().setSettings({ lastRoster: setup.roster, lastNeighbors: setup.neighbors, rules: setup.rules });
     game.startHand();
     set({ game, screen: 'table', tick: get().tick + 1 });
