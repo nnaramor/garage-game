@@ -7,7 +7,7 @@ The full spec is the original build prompt. This file records what was decided o
 - **Hidden drift on reads.** Each session, a bot's real sliders are drawn near the profile values, scaled by confidence: low ±1, medium ±0.5, high exact. Revealed in the session report. Per-profile toggle. The random neighbor is fully hidden.
 - **Hero tracking starts in Phase 2** (data only). Adaptation, the hero sheet and the "pegged" indicator ship in Phase 3. Mirror seat in Phase 5.
 - **7-2 bounty:** a chopped pot still pays; a side-pot win pays; two 7-2s in a chop each collect from everyone (they cancel each other out); a felted payer owes it out of the rebuy; bots always show to claim.
-- **Hosting:** GitHub Pages via Actions, set up when the user is on a laptop.
+- **Hosting:** GitHub Pages via Actions (tests must pass before deploy): https://nnaramor.github.io/garage-game/
 - **Bot time is counted in hands**, not minutes. Deck and bot decisions use separate seeds.
 - **Villain ranges at checkpoints come from the bot's own policy**, run backwards over all combos after each action.
 - **Outs are always computed by the engine** (`countOuts`), never estimated. (The first mockup said 9 outs for A♥7♥ vs K♣T♦ on K♥9♥4♣2♠; the engine says 12, since the aces count too.)
@@ -34,7 +34,10 @@ tests/        Vitest
 ## Phase status
 
 1. Engine — done.
-2. Playable table — next.
+2. Playable table — done: roster, Blind and Open modes, bots from profiles (ranges, buckets, states, quirks, drift), results, backup and table-pack import, installable offline PWA.
+3. Checkpoints, coaching, reveal, range overlay, accuracy tracking; hero sheet and bot adaptation — next.
+
+`scripts/profile-report.ts` simulates the bots and prints how each profile actually plays (VPIP, PFR, aggression, win rate).
 
 ## Privacy: the table pack
 
