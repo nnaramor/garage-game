@@ -84,12 +84,12 @@ function preflop(v: SliderValues, spot: Spot, hole: Card[], swagger: boolean): D
   const skillW = unit(v.skill);
   const pct = percentiles(v.skill)[classOf(hole[0], hole[1])];
   const q = swagger ? 0 : pct; // swaggering with 7-2: play it like a real hand
-  const vpip = lerp(0.08, 0.6, unit(v.loose));
+  const style = spot.style ?? DEFAULT_STYLE;
+  const vpip = Math.min(0.85, lerp(0.08, 0.6, unit(v.loose)) * style.participation);
   const posF = 1 + (OPEN_FACTOR[label] - 1) * (0.3 + 0.7 * skillW);
   const hist = preflopHistory(hand);
   const aggroW = unit(v.aggro);
   const effStack = me.stack + me.committed;
-  const style = spot.style ?? DEFAULT_STYLE;
 
   if (hist.raises === 0) {
     const play = vpip * posF;

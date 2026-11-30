@@ -18,6 +18,8 @@ export interface TableStyle {
   threeBetSize: number;
   /** Calling range multiplier against a small raise (3 big blinds or less). */
   cheapCallBoost: number;
+  /** Widens everyone's starting hands by the same proportion: how much this table likes to play. */
+  participation: number;
 }
 
 export const TABLE_STYLES: Record<TableStyle['id'], TableStyle> = {
@@ -25,12 +27,13 @@ export const TABLE_STYLES: Record<TableStyle['id'], TableStyle> = {
     id: 'garage',
     name: 'Home game',
     description: 'Lots of limping, small raises (2–3× the big blind), re-raises are rare',
-    raiseFirstIn: 0.3,
+    raiseFirstIn: 0.2,
     openSizes: [[2, 0.5], [3, 0.4], [4, 0.1]],
     perLimper: 0,
     threeBet: 0.3,
     threeBetSize: 2.2,
-    cheapCallBoost: 1.7,
+    cheapCallBoost: 2.2,
+    participation: 1.5,
   },
   cardroom: {
     id: 'cardroom',
@@ -42,6 +45,7 @@ export const TABLE_STYLES: Record<TableStyle['id'], TableStyle> = {
     threeBet: 1,
     threeBetSize: 3,
     cheapCallBoost: 1.15,
+    participation: 1,
   },
 };
 
