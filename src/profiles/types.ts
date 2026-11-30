@@ -1,0 +1,134 @@
+/** Profiles are data, not code: everything a bot does comes from this sheet. */
+
+export const SLIDER_KEYS = ['loose', 'aggro', 'skill', 'sticky', 'bluff', 'tilt', 'attention', 'swagger'] as const;
+export type SliderKey = (typeof SLIDER_KEYS)[number];
+
+export const SLIDER_LABELS: Record<SliderKey, string> = {
+  loose: 'Looseness',
+  aggro: 'Aggression',
+  skill: 'Skill',
+  sticky: 'Stickiness',
+  bluff: 'Bluffing',
+  tilt: 'Tilt',
+  attention: 'Attention',
+  swagger: '7-2 swagger',
+};
+
+export const SLIDER_HELP: Record<SliderKey, string> = {
+  loose: 'How many starting hands they play',
+  aggro: 'How often they bet and raise instead of checking and calling',
+  skill: 'How well their bet sizes and hand choices fit the spot',
+  sticky: 'How rarely they fold once they are in a pot',
+  bluff: 'How often they bet with nothing',
+  tilt: 'How much a bad beat or big loss loosens them up',
+  attention: 'How often they are actually paying attention',
+  swagger: 'How often they play 7-2, and how hard they bluff with it',
+};
+
+export type Confidence = 'low' | 'med' | 'high';
+export interface Slider {
+  /** 1–10 */
+  value: number;
+  confidence: Confidence;
+}
+export type Sliders = Record<SliderKey, Slider>;
+/** Plain numbers, after state modifiers and drift are applied. */
+export type SliderValues = Record<SliderKey, number>;
+
+export type Archetype = 'rock' | 'TAG' | 'station' | 'maniac' | 'unknown';
+export const ARCHETYPE_LABELS: Record<Archetype, string> = {
+  rock: 'Rock',
+  TAG: 'TAG',
+  station: 'Calling station',
+  maniac: 'Maniac',
+  unknown: 'Unknown',
+};
+
+export type Bucket = 'nuts' | 'strong' | 'medium' | 'weakMade' | 'strongDraw' | 'weakDraw' | 'air';
+export const BUCKETS: Bucket[] = ['nuts', 'strong', 'medium', 'weakMade', 'strongDraw', 'weakDraw', 'air'];
+
+export type StreetName = 'preflop' | 'flop' | 'turn' | 'river';
+
+/** Game events that can move a bot between states. Checked after each hand unless noted. */
+export type Trigger =
+  | { kind: 'perHand' } // pure chance each hand
+  | { kind: 'lostPot'; minBB: number }
+  | { kind: 'wonPot'; minBB: number }
+  | { kind: 'badBeat' } // lost at showdown after being a big favourite on the turn
+  | { kind: 'foldStreak'; n: number }
+  | { kind: 'heroChat'; chat: 'needle' | 'compliment' | 'groan' | 'brag' };
+
+export interface StateDef {
+  id: string;
+  name: string;
+  /** Slider deltas while in this state. */
+  mods: Partial<SliderValues>;
+  /** If set, the bot leaves after a random number of hands in [min, max]. */
+  duration?: { min: number; max: number; then: string };
+  exits: { to: string; on: Trigger; p: number }[];
+  /** A physical tell you'd see across the table (shown in Blind mode). */
+  tell?: 'dozing' | 'phone' | 'none';
+}
+
+export type QuirkCond =
+  | { kind: 'hand'; range: string } // range notation, e.g. "AA,KK"
+  | { kind: 'street'; street: StreetName }
+  | { kind: 'bucket'; buckets: Bucket[] }
+  | { kind: 'facing'; facing: 'none' | 'bet' };
+
+export type QuirkAction =
+  | { kind: 'neverFold' }
+  | { kind: 'betEveryStreet'; potFraction: number }
+  | { kind: 'onlyRaiseWith'; buckets: Bucket[] }
+  | { kind: 'alwaysRaise'; potFraction: number };
+
+export interface Quirk {
+  id: string;
+  label: string;
+  when: QuirkCond[];
+  then: QuirkAction;
+}
+
+export type BanterEvent =
+  | 'wonPot' | 'lostBigPot' | 'foldedToRaise' | 'sevenDeuceWin' | 'otherSevenDeuce'
+  | 'stateEnter' | 'beingBluffed' | 'needleHero' | 'reactNeedle' | 'reactCompliment' | 'reactGroan' | 'reactBrag'
+  | 'correctTerm' | 'idle';
+
+export interface BanterLine {
+  text: string;
+  /** Only said in this state (by state id). */
+  state?: string;
+  /** Only said when the bot's hand is in these buckets (a low-skill leak). */
+  buckets?: Bucket[];
+}
+
+export interface Profile {
+  id: string;
+  name: string;
+  /** Short initials for the avatar. */
+  initials: string;
+  retired: boolean;
+  sliders: Sliders;
+  archetype: Archetype;
+  label?: string;
+  quirks: Quirk[];
+  states: StateDef[];
+  initialState?: string;
+  banter: Partial<Record<BanterEvent, BanterLine[]>>;
+  adapts: { enabled: boolean; requiresState?: string };
+  notes: { date: string; text: string }[];
+  /** Real values may drift from these reads each session (see PLAN.md). */
+  drift: boolean;
+  /** A generated random neighbor. Its real archetype stays hidden until the session report. */
+  neighbor?: boolean;
+  hiddenArchetype?: Archetype;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TablePack {
+  kind: 'garage-game/table-pack';
+  version: 1;
+  name: string;
+  profiles: Profile[];
+}
