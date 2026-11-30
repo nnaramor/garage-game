@@ -6,6 +6,8 @@ import { summarize, type HandSummary } from '../coach/handSummary';
 import { CardBack, CardFace, EmptySlot, PosChip, Btn, signed } from './bits';
 import { useCheckpoint, checkpointRetro } from './useCheckpoint';
 import { AskSheet, RevealSheet } from './Checkpoint';
+import { useBanter, type Bubble } from './useBanter';
+import type { QuickChat } from '../banter/lines';
 import type { Action } from '../engine/hand';
 
 /** Seat centers on a 390×520 table, slot 0 = you at the bottom, then clockwise (to your left). */
@@ -65,6 +67,8 @@ export function Table() {
   const hand = game?.hand ?? null;
   const heroTurn = !!game?.isHeroTurn();
   const cp = useCheckpoint(game, hand, heroTurn, tick);
+  const banter = useBanter(game, hand, tick, settings.banter);
+  const [chatOpen, setChatOpen] = useState(false);
 
   // Drive the bots (they wait while a checkpoint is open).
   useEffect(() => {
@@ -88,9 +92,10 @@ export function Table() {
 
   return (
     <div className="mx-auto flex h-dvh max-w-[520px] flex-col overflow-hidden bg-ground">
-      <TopBar game={game} onMenu={() => setMenu(true)} />
+      <TopBar game={game} onMenu={() => setMenu(true)} onChat={settings.banter ? () => setChatOpen(!chatOpen) : null} chatOpen={chatOpen} />
       <Pegged game={game} tick={tick} />
-      <TableArea game={game} hand={hand} tick={tick} />
+      <TableArea game={game} hand={hand} tick={tick} bubbles={banter.bubbles} />
+      {chatOpen && settings.banter && <ChatRow onChat={(c) => { banter.chat(c); setChatOpen(false); }} />}
       <ActionPanel game={game} hand={hand} heroTurn={heroTurn && cp.stage?.kind !== 'ask'} ff={ff} setFf={setFf} onNext={() => void saveHand()} bump={bump} beforeAct={cp.onHeroAct} />
       {cp.stage?.kind === 'ask' && <AskSheet t={cp.stage.truth} skills={cp.stage.skills} stats={cp.stats} onDone={cp.answered} />}
       {cp.stage?.kind === 'reveal' && (
@@ -127,7 +132,38 @@ function Pegged({ game, tick }: { game: GameController; tick: number }) {
   );
 }
 
-function TopBar({ game, onMenu }: { game: GameController; onMenu: () => void }) {
+/** A speech bubble above a seat; it fades on its own. */
+function SpeechBubble({ b, xy }: { b: Bubble; xy: [number, number] }) {
+  const x = Math.max(88, Math.min(302, xy[0]));
+  const below = xy[1] < 120; // seats at the top get their bubble underneath
+  const y = below ? xy[1] + 62 : xy[1] - 50;
+  return (
+    <div
+      role="status"
+      className={`bubble pointer-events-none absolute z-10 w-max max-w-[170px] -translate-x-1/2 rounded-xl bg-[#fbfaf6] px-2.5 py-1.5 text-[12px] leading-4 text-[#151c19] shadow-lg transition-opacity duration-300 ${b.leaving ? 'opacity-0' : 'opacity-100'} ${below ? '' : '-translate-y-full'}`}
+      style={{ left: x, top: y }}
+    >
+      {b.text}
+      {b.correction ? <span className="ml-1 rounded-full bg-[#2a2312] px-1.5 font-display text-[10px] font-semibold text-gold">#{b.correction}</span> : null}
+    </div>
+  );
+}
+
+const CHATS: [QuickChat, string][] = [['needle', 'Needle'], ['compliment', 'Nice hand'], ['groan', 'Groan'], ['brag', '7-2 brag'], ['rules', 'Rules talk']];
+
+function ChatRow({ onChat }: { onChat: (c: QuickChat) => void }) {
+  return (
+    <div className="flex shrink-0 gap-1.5 overflow-x-auto px-3 pb-1.5" role="toolbar" aria-label="Quick chat">
+      {CHATS.map(([id, name]) => (
+        <button key={id} onClick={() => onChat(id)} className="h-10 shrink-0 rounded-full border border-line bg-raised px-3.5 font-display text-sm font-semibold">
+          {name}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function TopBar({ game, onMenu, onChat, chatOpen }: { game: GameController; onMenu: () => void; onChat: (() => void) | null; chatOpen: boolean }) {
   // Include the hand in progress: chips in front of you this hand aren't lost yet.
   const h = game.hand;
   const me = h?.players[game.heroIdx];
@@ -144,12 +180,16 @@ function TopBar({ game, onMenu }: { game: GameController; onMenu: () => void }) 
         <span className="font-display text-xs text-muted">Hand {game.session.handNo + 1}</span>
         <span className={`font-display text-sm font-semibold ${net >= 0 ? 'text-[#7fe0a8]' : 'text-[#ff9d90]'}`}>{signed(net)}</span>
       </div>
-      <span className="w-11" />
+      {onChat ? (
+        <button aria-label="Quick chat" aria-expanded={chatOpen} onClick={onChat} className={`flex h-11 w-11 items-center justify-center rounded-full ${chatOpen ? 'bg-[#2a2312] text-gold' : ''}`}>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" /></svg>
+        </button>
+      ) : <span className="w-11" />}
     </header>
   );
 }
 
-function TableArea({ game, hand, tick }: { game: GameController; hand: Hand; tick: number }) {
+function TableArea({ game, hand, tick, bubbles }: { game: GameController; hand: Hand; tick: number; bubbles: Bubble[] }) {
   const heroSeat = game.heroSeat;
   const shown = shownCards(hand);
   const open = game.mode === 'open';
@@ -185,6 +225,13 @@ function TableArea({ game, hand, tick }: { game: GameController; hand: Hand; tic
       >
         D
       </span>
+
+      {bubbles.map((b) => {
+        const seat = game.session.seats.findIndex((s) => s?.playerId === b.playerId);
+        if (seat < 0) return null;
+        const slot = (seat - heroSeat + 9) % 9;
+        return <SpeechBubble key={b.id} b={b} xy={SLOTS[slot]} />;
+      })}
 
       {SLOTS.map((xy, slot) => {
         const seat = (heroSeat + slot) % 9;
@@ -443,6 +490,7 @@ function Menu({ speed, fourColor, onSpeed, onFourColor, onClose, onHome, onEnd }
 }) {
   const autoNext = useApp((st) => st.settings.autoNext);
   const freq = useApp((st) => st.settings.checkpointFreq);
+  const banterOn = useApp((st) => st.settings.banter);
   const setSettings = useApp((st) => st.setSettings);
   return (
     <div className="fixed inset-0 z-20 flex items-end bg-black/60" onClick={onClose}>
@@ -467,6 +515,10 @@ function Menu({ speed, fourColor, onSpeed, onFourColor, onClose, onHome, onEnd }
         <label className="flex min-h-12 items-center justify-between rounded-xl border border-line bg-raised px-3">
           <span>Deal the next hand automatically</span>
           <input type="checkbox" checked={autoNext} onChange={(e) => void setSettings({ autoNext: e.target.checked })} className="h-6 w-6 accent-[#e8b64c]" />
+        </label>
+        <label className="flex min-h-12 items-center justify-between rounded-xl border border-line bg-raised px-3">
+          <span>Table talk (speech bubbles and quick chat)</span>
+          <input type="checkbox" checked={banterOn} onChange={(e) => void setSettings({ banter: e.target.checked })} className="h-6 w-6 accent-[#e8b64c]" />
         </label>
         <Btn onClick={onHome}>Pause and go home</Btn>
         <Btn kind="primary" onClick={onEnd}>End session and see results</Btn>

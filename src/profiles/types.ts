@@ -92,7 +92,9 @@ export interface Quirk {
 export type BanterEvent =
   | 'wonPot' | 'lostBigPot' | 'foldedToRaise' | 'sevenDeuceWin' | 'otherSevenDeuce'
   | 'stateEnter' | 'beingBluffed' | 'needleHero' | 'reactNeedle' | 'reactCompliment' | 'reactGroan' | 'reactBrag'
-  | 'correctTerm' | 'idle';
+  | 'correctTerm' | 'idle'
+  /** Said while betting; tag lines with buckets to make them leak hand strength. */
+  | 'betting';
 
 export interface BanterLine {
   text: string;

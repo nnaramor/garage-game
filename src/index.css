@@ -15,4 +15,7 @@
   --font-display: "Space Grotesk", Inter, system-ui, sans-serif;
 }
 
+@keyframes bubble-in { from { opacity: 0; margin-top: 6px; } }
+.bubble { animation: bubble-in .2s ease-out; }
+
 html, body { background: var(--color-ground); color: var(--color-ink); }

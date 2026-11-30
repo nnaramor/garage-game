@@ -20,6 +20,7 @@ export interface Settings {
   autoNext: boolean;
   tableStyle: 'garage' | 'cardroom';
   checkpointFreq: CheckpointFreq;
+  banter: boolean;
   /** Your own read of your game, filled in once, to compare with what the app measures. */
   heroSelf: Record<string, number> | null;
 }
@@ -33,6 +34,7 @@ export const DEFAULT_SETTINGS: Settings = {
   autoNext: false,
   tableStyle: 'garage',
   checkpointFreq: 'random',
+  banter: true,
   heroSelf: null,
 };
 

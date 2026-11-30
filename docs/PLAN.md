@@ -40,7 +40,8 @@ tests/        Vitest
    - Outs are graded against draw outs (cards that make a straight or better), countable without seeing his hand. The end-of-hand look-back shows the true outs against his actual hand.
    - Villain ranges come from `src/bots/inverse.ts`: replay the hand and weight every combo by the profile's probability of each action and bet size.
    - Never put real player names in code, tests, docs or commit messages. They live only in the table pack.
-4. Banter — next.
+4. Banter — done. Lines come from the profile (filtered by state, and by hand strength when tagged), with stock lines as a fallback. Low-skill players leak hand strength when they bet; skilled players never talk about their hand. Quick chat: needle, compliment, groan, 7-2 brag, and "rules talk": a deliberate misuse picked to fit the moment, which any player with correctTerm lines corrects every time, numbered, with occasional pile-ons.
+5. Profile editor, log a real hand, luck ledger — next.
 
 `scripts/profile-report.ts` simulates the bots and prints how each profile actually plays (VPIP, PFR, aggression, win rate).
 

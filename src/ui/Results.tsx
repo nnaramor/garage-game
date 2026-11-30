@@ -25,6 +25,10 @@ export function Results() {
         ))}
       </ol>
 
+      {game.corrections > 0 && (
+        <p className="rounded-xl border border-[#6e5a26] bg-[#2a2312] px-3 py-2 text-sm text-[#f0cb6a]">Rules corrections tonight: {game.corrections}. Worth it.</p>
+      )}
+
       <section>
         <h2 className="mb-2 font-display text-xs tracking-[.1em] text-gold">HOW THEY REALLY PLAYED TONIGHT</h2>
         <p className="mb-3 text-sm leading-5 text-muted">Each player's real settings drift a little from your read, more where you're less sure. Here's where they actually were.</p>

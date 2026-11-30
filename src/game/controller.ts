@@ -11,7 +11,7 @@ import { TABLE_STYLES, type TableStyle } from '../bots/style';
 import { emptyTendencies, updateReads, type HeroTendencies, type Reads } from '../bots/adapt';
 import { drawOuts } from '../equity/outs';
 import { evaluate, categoryOf, Cat } from '../engine/evaluator';
-import type { Profile } from '../profiles/types';
+import type { Bucket, Profile } from '../profiles/types';
 import { ENGINE_VERSION, type HandRecord, type InfoMode, type SessionRecord } from '../db/records';
 
 export const HERO = 'hero';
@@ -52,6 +52,11 @@ export class GameController {
   private stateAtDeal: Record<string, string> = {};
   private voluntary = new Set<string>();
   private handStartedAt = '';
+  /** The most recent bot decision, for banter. */
+  lastDecision: { seq: number; idx: number; playerId: string; action: Action; bucket?: Bucket; street: string; facing: boolean } | null = null;
+  private decisionSeq = 0;
+  /** Times the rules guy corrected you this session. */
+  corrections = 0;
   /** Bot state changes from the last finished hand (for tells and banter). */
   lastChanges: StateChange[] = [];
   /** What the table has seen you do this session. */
@@ -166,9 +171,12 @@ export class GameController {
     const i = h.toAct;
     const id = h.players[i].playerId;
     if (id === HERO) throw new Error("It's your turn");
-    const { action } = decide(h, i, this.labels, this.profiles.get(id)!, this.runtimes.get(id)!, this.botStates.get(id)!, this.botRng, this.style, this.spotExtras(i));
+    const street = h.street;
+    const facing = !h.legal().canCheck;
+    const { action, dist } = decide(h, i, this.labels, this.profiles.get(id)!, this.runtimes.get(id)!, this.botStates.get(id)!, this.botRng, this.style, this.spotExtras(i));
     this.noteVoluntary(i, action);
     h.act(action);
+    this.lastDecision = { seq: ++this.decisionSeq, idx: i, playerId: id, action, bucket: dist.bucket, street, facing };
     return action;
   }
 
