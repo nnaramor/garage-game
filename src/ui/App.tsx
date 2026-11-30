@@ -6,6 +6,8 @@ import { Table } from './Table';
 import { Results } from './Results';
 import { Players } from './Players';
 import { Data } from './Data';
+import { Progress } from './Progress';
+import { Hero } from './Hero';
 
 export function App() {
   const { ready, screen, init } = useApp();
@@ -17,6 +19,8 @@ export function App() {
     case 'results': return <Results />;
     case 'players': return <Players />;
     case 'data': return <Data />;
+    case 'progress': return <Progress />;
+    case 'hero': return <Hero />;
     default: return <Home />;
   }
 }

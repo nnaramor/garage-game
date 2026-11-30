@@ -35,7 +35,12 @@ tests/        Vitest
 
 1. Engine — done.
 2. Playable table — done: roster, Blind and Open modes, bots from profiles (ranges, buckets, states, quirks, drift), results, backup and table-pack import, installable offline PWA.
-3. Checkpoints, coaching, reveal, range overlay, accuracy tracking; hero sheet and bot adaptation — next.
+3. Checkpoints, coaching, reveal, range overlay, accuracy tracking; hero sheet and bot adaptation — done.
+   - Checkpoints run after the flop only. What you could know (outs, pot odds, equity vs his range, range shape) is graded right away; his actual cards appear when the hand ends, so the rest of the hand isn't spoiled.
+   - Outs are graded against draw outs (cards that make a straight or better), countable without seeing his hand. The end-of-hand look-back shows the true outs against his actual hand.
+   - Villain ranges come from `src/bots/inverse.ts`: replay the hand and weight every combo by the profile's probability of each action and bet size.
+   - Never put real player names in code, tests, docs or commit messages. They live only in the table pack.
+4. Banter — next.
 
 `scripts/profile-report.ts` simulates the bots and prints how each profile actually plays (VPIP, PFR, aggression, win rate).
 

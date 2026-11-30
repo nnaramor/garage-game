@@ -1,5 +1,5 @@
 import { type Card } from '../engine/cards';
-import { evaluate } from '../engine/evaluator';
+import { evaluate, categoryOf, Cat } from '../engine/evaluator';
 
 /**
  * Outs: the next cards that put hero ahead of every known opponent hand.
@@ -32,3 +32,17 @@ export function hitChance(outs: number, unseen: number, cardsToCome: 1 | 2): num
 
 /** Equity needed to call: call / (pot after the call). */
 export const potOddsNeeded = (pot: number, toCall: number): number => toCall / (pot + toCall);
+
+/** Cards that give you a straight or better using your hole cards: the outs you can count without seeing his hand. */
+export function drawOuts(hero: Card[], board: Card[]): Card[] {
+  const used = new Set([...hero, ...board]);
+  const now = categoryOf(evaluate([...hero, ...board]));
+  const out: Card[] = [];
+  for (let c = 0; c < 52; c++) {
+    if (used.has(c)) continue;
+    const cat = categoryOf(evaluate([...hero, ...board, c]));
+    const boardCat = categoryOf(evaluate([...board, c]));
+    if (cat >= Cat.Straight && cat > now && cat > boardCat) out.push(c);
+  }
+  return out;
+}

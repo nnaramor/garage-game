@@ -2,7 +2,7 @@ import { type Card, isSevenDeuce } from '../engine/cards';
 import type { Hand, Legal } from '../engine/hand';
 import { classOf, classLabel, parseRange, comboIndex, type Range } from '../equity/combos';
 import type { Bucket, Profile, Quirk, SliderValues } from '../profiles/types';
-import { classify, perceivedBucket, type Classified } from './buckets';
+import { classify, perceivedBucket, boardTexture, type Classified } from './buckets';
 import { OPEN_FACTOR } from './positions';
 import { percentiles } from './preflopOrder';
 import { DEFAULT_STYLE, pickOpenSize, type TableStyle } from './style';
@@ -27,6 +27,10 @@ export interface Spot {
   labels: string[];
   bb: number;
   style?: TableStyle;
+  /** What this bot has figured out about you this session. */
+  reads?: { drawChaser?: boolean };
+  /** Your index in the hand, so reads apply only when you're in it. */
+  heroIdx?: number;
 }
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -183,13 +187,22 @@ function postflop(v: SliderValues, spot: Spot, hole: Card[], swagger: boolean): 
   const a = centered(v.aggro), s = centered(v.sticky), b = centered(v.bluff);
   const isBluffy = bucket === 'air' || bucket === 'weakDraw';
   const swag = swagger && isBluffy ? (v.swagger / 10) * 2 : 0;
-  const frac = sizing(v, bucket, c, street, hole);
-  const note = c.why;
+  let frac = sizing(v, bucket, c, street, hole);
+  let note = c.why;
+
+  // Adjusting to a known draw-chaser: charge them on draw-heavy boards, pay them off less when the draw gets there.
+  const exploit = !!spot.reads?.drawChaser && spot.heroIdx !== undefined && !hand.players[spot.heroIdx].folded;
+  const drawyBoard = street !== 'river' && c.texture.maxSuit < 3 && (c.texture.maxSuit === 2 || c.texture.straighty);
+  const drawCame = street !== 'flop' && c.texture.maxSuit >= 3 && boardTexture(hand.board.slice(0, -1)).maxSuit < 3;
+  const valueHand = bucket === 'nuts' || bucket === 'strong' || bucket === 'medium';
+  const thinValue = bucket === 'strong' || bucket === 'medium' || bucket === 'weakMade';
 
   if (!facing) {
     let lb = logit(BASE_BET[bucket]) - logit(1 - BASE_BET[bucket]);
     lb += 1.2 * a;
     if (isBluffy) lb += 1.5 * b + swag - 0.7 * (opponents - 1);
+    if (exploit && drawyBoard && valueHand) { lb += 0.8; frac = Math.max(frac * 1.4, 0.75); note += ' · charging your draw'; }
+    if (exploit && drawCame && (bucket === 'medium' || bucket === 'weakMade')) { lb -= 0.8; note += ' · careful: your draw may have come in'; }
     const pBet = 1 / (1 + Math.exp(-lb));
     const raiseTo = clampRaise(frac * pot, legal);
     return { fold: 0, passive: 1 - pBet, aggressive: pBet, raiseTo, note, bucket };
@@ -206,6 +219,7 @@ function postflop(v: SliderValues, spot: Spot, hole: Card[], swagger: boolean): 
   lf += 6 * (needed - eq) * Math.max(0, (v.skill - 5) / 5);
   lf += 2 * (needed - 0.25);
   if (opponents > 1 && isBluffy) lr -= 0.7 * (opponents - 1);
+  if (exploit && drawCame && thinValue && hand.lastAggressor === spot.heroIdx) { lf += 1.0; lr -= 0.5; note += ' · believes your flush'; }
   const [pf, pc, pr] = softmax([lf, lc, lr]);
   const raiseTo = clampRaise(hand.currentBet + Math.max(hand.lastRaiseSize, frac * (pot + legal.callAmount)), legal);
   return { fold: pf, passive: pc, aggressive: pr, raiseTo, note, bucket };

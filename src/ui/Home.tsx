@@ -43,6 +43,7 @@ export function Home() {
         ) : (
           <Btn kind="primary" className="h-16 text-lg" onClick={() => go('roster')}>Start a session</Btn>
         )}
+        <Btn onClick={() => go('progress')}>Your progress</Btn>
         <Btn onClick={() => go('players')}>Players ({profiles.length})</Btn>
         <Btn onClick={() => go('data')}>Backup and import</Btn>
       </div>

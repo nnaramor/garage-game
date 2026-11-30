@@ -5,8 +5,10 @@ import type { SessionRecord } from '../db/records';
 import { DEFAULT_RULES, type SessionRules } from '../engine/session';
 import { GameController, type SessionSetup } from '../game/controller';
 import type { Profile } from '../profiles/types';
+import type { AnswerRecord } from '../training/skills';
 
-export type Screen = 'home' | 'roster' | 'table' | 'results' | 'players' | 'data';
+export type Screen = 'home' | 'roster' | 'table' | 'results' | 'players' | 'data' | 'progress' | 'hero';
+export type CheckpointFreq = 'every' | 'big' | 'random' | 'off';
 export type Speed = 'slow' | 'normal' | 'fast';
 
 export interface Settings {
@@ -17,6 +19,9 @@ export interface Settings {
   lastNeighbors: number;
   autoNext: boolean;
   tableStyle: 'garage' | 'cardroom';
+  checkpointFreq: CheckpointFreq;
+  /** Your own read of your game, filled in once, to compare with what the app measures. */
+  heroSelf: Record<string, number> | null;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -27,6 +32,8 @@ export const DEFAULT_SETTINGS: Settings = {
   lastNeighbors: 0,
   autoNext: false,
   tableStyle: 'garage',
+  checkpointFreq: 'random',
+  heroSelf: null,
 };
 
 export const SPEED_MS: Record<Speed, number> = { slow: 1200, normal: 650, fast: 250 };
@@ -45,6 +52,9 @@ interface AppState {
   /** Bumped whenever the game changes, so components re-render. */
   tick: number;
   results: { record: SessionRecord; game: GameController } | null;
+  /** Your checkpoint answers, oldest first. */
+  answers: AnswerRecord[];
+  saveAnswers(rs: AnswerRecord[]): Promise<void>;
   init(): Promise<void>;
   go(s: Screen): void;
   reloadProfiles(): Promise<void>;
@@ -67,12 +77,13 @@ export const useApp = create<AppState>((set, get) => ({
   game: null,
   tick: 0,
   results: null,
+  answers: [],
 
   async init() {
     const { persisted } = await initStorage();
     const row = await db.settings.get('settings');
     const settings = { ...DEFAULT_SETTINGS, ...((row?.value as Partial<Settings>) ?? {}) };
-    set({ persisted, settings, backupDays: await daysSinceBackup(), handsStored: await db.hands.count() });
+    set({ persisted, settings, backupDays: await daysSinceBackup(), handsStored: await db.hands.count(), answers: await db.answers.orderBy('id').toArray() });
     await get().reloadProfiles();
     set({ ready: true });
   },
@@ -98,6 +109,11 @@ export const useApp = create<AppState>((set, get) => ({
     void get().setSettings({ lastRoster: setup.roster, lastNeighbors: setup.neighbors, rules: setup.rules });
     game.startHand();
     set({ game, screen: 'table', tick: get().tick + 1 });
+  },
+
+  async saveAnswers(rs) {
+    set({ answers: [...get().answers, ...rs] });
+    await db.answers.bulkAdd(rs);
   },
 
   bump() {

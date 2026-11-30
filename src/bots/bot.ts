@@ -2,7 +2,7 @@ import type { Card } from '../engine/cards';
 import type { Action, Hand } from '../engine/hand';
 import type { Rng } from '../engine/rng';
 import type { Profile } from '../profiles/types';
-import { policy, swaggerChance, type Dist } from './policy';
+import { policy, swaggerChance, type Dist, type Spot } from './policy';
 import { effectiveSliders, type BotRuntime } from './runtime';
 import type { TableStyle } from './style';
 
@@ -22,10 +22,10 @@ export interface BotDecision {
 }
 
 /** Sample a concrete action from the bot's policy. */
-export function decide(hand: Hand, idx: number, labels: string[], p: Profile, rt: BotRuntime, hs: BotHandState, rng: Rng, style?: TableStyle): BotDecision {
+export function decide(hand: Hand, idx: number, labels: string[], p: Profile, rt: BotRuntime, hs: BotHandState, rng: Rng, style?: TableStyle, extras?: Partial<Spot>): BotDecision {
   const legal = hand.legal();
   const v = effectiveSliders(rt, p);
-  const dist = policy(p, v, { hand, idx, legal, labels, bb: hand.cfg.bb, style }, hand.players[idx].hole, hs.swagger);
+  const dist = policy(p, v, { hand, idx, legal, labels, bb: hand.cfg.bb, style, ...extras }, hand.players[idx].hole, hs.swagger);
   const r = rng.next();
   let action: Action;
   if (r < dist.fold) action = { type: 'fold' };

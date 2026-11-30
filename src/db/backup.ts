@@ -12,13 +12,14 @@ export interface Backup {
   sessions: unknown[];
   hands: unknown[];
   settings: unknown[];
+  answers?: unknown[];
 }
 
 export async function exportAll(): Promise<Backup> {
-  const [profiles, profileHistory, sessions, hands, settings] = await Promise.all([
-    db.profiles.toArray(), db.profileHistory.toArray(), db.sessions.toArray(), db.hands.toArray(), db.settings.toArray(),
+  const [profiles, profileHistory, sessions, hands, settings, answers] = await Promise.all([
+    db.profiles.toArray(), db.profileHistory.toArray(), db.sessions.toArray(), db.hands.toArray(), db.settings.toArray(), db.answers.toArray(),
   ]);
-  return { kind: 'garage-game/backup', version: 1, exportedAt: new Date().toISOString(), profiles, profileHistory, sessions, hands, settings };
+  return { kind: 'garage-game/backup', version: 1, exportedAt: new Date().toISOString(), profiles, profileHistory, sessions, hands, settings, answers };
 }
 
 /** Download a JSON file. On iOS this opens the share sheet / Files save. */
@@ -79,8 +80,9 @@ export async function importFile(text: string): Promise<ImportResult> {
   }
   if (data.kind === 'garage-game/backup') {
     const b = data as Backup;
-    await db.transaction('rw', [db.profiles, db.profileHistory, db.sessions, db.hands, db.settings], async () => {
-      await Promise.all([db.profiles.clear(), db.profileHistory.clear(), db.sessions.clear(), db.hands.clear(), db.settings.clear()]);
+    await db.transaction('rw', [db.profiles, db.profileHistory, db.sessions, db.hands, db.settings, db.answers], async () => {
+      await Promise.all([db.profiles.clear(), db.profileHistory.clear(), db.sessions.clear(), db.hands.clear(), db.settings.clear(), db.answers.clear()]);
+      if (b.answers) await db.answers.bulkPut(b.answers as never[]);
       await db.profiles.bulkPut((b.profiles as Profile[]).map(normalizeProfile));
       await db.profileHistory.bulkPut(b.profileHistory as never[]);
       await db.sessions.bulkPut(b.sessions as never[]);

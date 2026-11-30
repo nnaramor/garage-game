@@ -8,16 +8,16 @@ const v = (s: string) => evaluate(parseCards(s));
 
 describe('explaining who won', () => {
   it('different categories', () => {
-    expect(explainWin(v('KcKd9h9s2c'), v('AcAd7h5s2c'), 'Ben', 'You')).toBe('Two pair beats a pair.');
+    expect(explainWin(v('KcKd9h9s2c'), v('AcAd7h5s2c'), 'Sam', 'You')).toBe('Two pair beats a pair.');
   });
   it('same category, higher hand', () => {
-    expect(explainWin(v('KcKd9h9s2c'), v('KhKs7h7s2c'), 'Ben', 'You')).toBe('Two pair, kings and nines beats two pair, kings and sevens.');
+    expect(explainWin(v('KcKd9h9s2c'), v('KhKs7h7s2c'), 'Sam', 'You')).toBe('Two pair, kings and nines beats two pair, kings and sevens.');
   });
   it('kicker', () => {
-    expect(explainWin(v('KcKdAh7s2c'), v('KhKsQh7s2c'), 'You', 'Ben')).toBe("Both had pair of kings; your ace kicker beats Ben's queen.");
+    expect(explainWin(v('KcKdAh7s2c'), v('KhKsQh7s2c'), 'You', 'Sam')).toBe("Both had pair of kings; your ace kicker beats Sam's queen.");
   });
   it('flush by a lower card', () => {
-    expect(explainWin(v('AhJh9h7h3h'), v('AhTh9h7h3h'), 'Rich', 'Zack')).toBe("Both made flushes; Rich's jack beats Zack's ten.");
+    expect(explainWin(v('AhJh9h7h3h'), v('AhTh9h7h3h'), 'Casey', 'Jordan')).toBe("Both made flushes; Casey's jack beats Jordan's ten.");
   });
   it('tie', () => expect(explainWin(5, 5, 'a', 'b')).toBe('Same five-card hand, so the pot is split.'));
 });

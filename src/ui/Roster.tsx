@@ -7,7 +7,7 @@ import { Btn, Screen } from './bits';
 
 const MODES: { id: InfoMode; name: string; desc: string; ready: boolean }[] = [
   { id: 'blind', name: 'Blind', desc: 'Normal play, no help', ready: true },
-  { id: 'readcheck', name: 'Read-check', desc: 'Pauses to quiz you (coming next)', ready: false },
+  { id: 'readcheck', name: 'Read-check', desc: 'Pauses to quiz you, then shows how you did', ready: true },
   { id: 'open', name: 'Open', desc: 'All cards face up, live odds', ready: true },
 ];
 
@@ -15,7 +15,7 @@ export function Roster() {
   const { profiles, settings, startSession, go, setSettings } = useApp();
   const [picked, setPicked] = useState<Set<string>>(() => new Set(settings.lastRoster.filter((id) => profiles.some((p) => p.id === id))));
   const [neighbors, setNeighbors] = useState(settings.lastNeighbors);
-  const [mode, setMode] = useState<InfoMode>('blind');
+  const [mode, setMode] = useState<InfoMode>('readcheck');
   const [rebuyBelow, setRebuyBelow] = useState(settings.rules.rebuyBelow);
   const total = picked.size + neighbors;
   const full = total >= 8;

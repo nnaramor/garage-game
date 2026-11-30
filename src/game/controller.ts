@@ -8,6 +8,9 @@ import { positionLabels } from '../bots/positions';
 import { newRuntime, afterHand, currentState, effectiveSliders, type BotRuntime } from '../bots/runtime';
 import { rollNeighbor } from '../profiles/neighbor';
 import { TABLE_STYLES, type TableStyle } from '../bots/style';
+import { emptyTendencies, updateReads, type HeroTendencies, type Reads } from '../bots/adapt';
+import { drawOuts } from '../equity/outs';
+import { evaluate, categoryOf, Cat } from '../engine/evaluator';
 import type { Profile } from '../profiles/types';
 import { ENGINE_VERSION, type HandRecord, type InfoMode, type SessionRecord } from '../db/records';
 
@@ -51,6 +54,14 @@ export class GameController {
   private handStartedAt = '';
   /** Bot state changes from the last finished hand (for tells and banter). */
   lastChanges: StateChange[] = [];
+  /** What the table has seen you do this session. */
+  readonly tendencies: HeroTendencies = emptyTendencies();
+  /** Each adapting bot's read on you. */
+  readonly reads = new Map<string, Reads>();
+  /** Bots that formed a new read on you in the last hand. */
+  newReads: string[] = [];
+  /** Hands dealt and hands played voluntarily, per player, this session. */
+  readonly seen = new Map<string, { dealt: number; played: number; raised: number }>();
 
   constructor(allProfiles: Profile[], setup: SessionSetup) {
     const seed = setup.seed ?? (Date.now() % 2 ** 31);
@@ -69,6 +80,7 @@ export class GameController {
     for (const p of chosen) {
       this.profiles.set(p.id, p);
       this.runtimes.set(p.id, newRuntime(p, rng));
+      this.reads.set(p.id, { drawChaser: false });
     }
     this.mode = setup.mode;
     this.style = TABLE_STYLES[setup.style ?? 'garage'];
@@ -154,15 +166,35 @@ export class GameController {
     const i = h.toAct;
     const id = h.players[i].playerId;
     if (id === HERO) throw new Error("It's your turn");
-    const { action } = decide(h, i, this.labels, this.profiles.get(id)!, this.runtimes.get(id)!, this.botStates.get(id)!, this.botRng, this.style);
+    const { action } = decide(h, i, this.labels, this.profiles.get(id)!, this.runtimes.get(id)!, this.botStates.get(id)!, this.botRng, this.style, this.spotExtras(i));
     this.noteVoluntary(i, action);
     h.act(action);
     return action;
   }
 
+  /** Extra spot information for a bot's decision: its reads on you. */
+  spotExtras(idx: number) {
+    const id = this.hand!.players[idx].playerId;
+    return { reads: this.reads.get(id), heroIdx: this.heroIdx };
+  }
+
+  /** Did you just face a bet with a straight or flush draw? Used for the table's read on you. */
+  private noteDrawSpot(a: Action) {
+    const h = this.hand!;
+    if (h.street !== 'flop' && h.street !== 'turn') return;
+    const L = h.legal();
+    if (L.canCheck) return;
+    const hole = h.players[this.heroIdx].hole;
+    if (categoryOf(evaluate([...hole, ...h.board])) >= Cat.Straight) return;
+    if (drawOuts(hole, h.board).length < 4) return;
+    this.tendencies.drawSpots++;
+    if (a.type !== 'fold') this.tendencies.drawChases++;
+  }
+
   heroAct(a: Action) {
     const h = this.hand!;
     if (!this.isHeroTurn()) throw new Error('Not your turn');
+    this.noteDrawSpot(a);
     this.noteVoluntary(h.toAct, a);
     h.act(a);
   }
@@ -210,6 +242,19 @@ export class GameController {
       if (to && to !== from) changes.push({ playerId: p.playerId, from, to });
     });
     this.lastChanges = changes;
+
+    // Session stats and reads on you.
+    for (const p of h.players) {
+      const st = this.seen.get(p.playerId) ?? { dealt: 0, played: 0, raised: 0 };
+      st.dealt++;
+      if (this.voluntary.has(p.playerId)) st.played++;
+      if (h.events.some((e) => e.kind === 'action' && e.street === 'preflop' && e.action.type === 'raise' && h.players[e.player].playerId === p.playerId)) st.raised++;
+      this.seen.set(p.playerId, st);
+    }
+    this.newReads = [];
+    for (const [id, reads] of this.reads) {
+      if (updateReads(reads, this.profiles.get(id)!, this.runtimes.get(id)!, this.tendencies)) this.newReads.push(id);
+    }
 
     for (const b of h.result.bounties) {
       const id = h.players[b.winner].playerId;

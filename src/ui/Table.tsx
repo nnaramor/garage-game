@@ -4,6 +4,9 @@ import { HERO, type GameController } from '../game/controller';
 import type { Hand, HandEvent } from '../engine/hand';
 import { summarize, type HandSummary } from '../coach/handSummary';
 import { CardBack, CardFace, EmptySlot, PosChip, Btn, signed } from './bits';
+import { useCheckpoint, checkpointRetro } from './useCheckpoint';
+import { AskSheet, RevealSheet } from './Checkpoint';
+import type { Action } from '../engine/hand';
 
 /** Seat centers on a 390×520 table, slot 0 = you at the bottom, then clockwise (to your left). */
 const SLOTS: [number, number][] = [
@@ -61,10 +64,11 @@ export function Table() {
 
   const hand = game?.hand ?? null;
   const heroTurn = !!game?.isHeroTurn();
+  const cp = useCheckpoint(game, hand, heroTurn, tick);
 
-  // Drive the bots.
+  // Drive the bots (they wait while a checkpoint is open).
   useEffect(() => {
-    if (!game || !hand || hand.done || heroTurn) {
+    if (!game || !hand || hand.done || heroTurn || cp.paused) {
       if (heroTurn && ff) setFf(false);
       return;
     }
@@ -73,7 +77,7 @@ export function Table() {
       bump();
     }, ff ? 40 : SPEED_MS[settings.speed]);
     return () => window.clearTimeout(timer.current);
-  }, [tick, ff, heroTurn, game, hand, bump, settings.speed]);
+  }, [tick, ff, heroTurn, game, hand, bump, settings.speed, cp.paused]);
 
   // New hand: stop fast-forwarding.
   useEffect(() => setFf(false), [hand]);
@@ -85,8 +89,13 @@ export function Table() {
   return (
     <div className="mx-auto flex h-dvh max-w-[520px] flex-col overflow-hidden bg-ground">
       <TopBar game={game} onMenu={() => setMenu(true)} />
+      <Pegged game={game} tick={tick} />
       <TableArea game={game} hand={hand} tick={tick} />
-      <ActionPanel game={game} hand={hand} heroTurn={heroTurn} ff={ff} setFf={setFf} onNext={() => void saveHand()} bump={bump} />
+      <ActionPanel game={game} hand={hand} heroTurn={heroTurn && cp.stage?.kind !== 'ask'} ff={ff} setFf={setFf} onNext={() => void saveHand()} bump={bump} beforeAct={cp.onHeroAct} />
+      {cp.stage?.kind === 'ask' && <AskSheet t={cp.stage.truth} skills={cp.stage.skills} stats={cp.stats} onDone={cp.answered} />}
+      {cp.stage?.kind === 'reveal' && (
+        <RevealSheet t={cp.stage.truth} asked={cp.stage.asked} grades={cp.stage.grades} coaching={cp.stage.coaching} decision={cp.stage.verdict} stats={cp.stats} onClose={cp.close} />
+      )}
       {menu && (
         <Menu
           speed={settings.speed}
@@ -98,6 +107,22 @@ export function Table() {
           onEnd={() => { setMenu(false); void endSession(); }}
         />
       )}
+    </div>
+  );
+}
+
+/** A small, dismissable note when a player has figured out how you play. */
+function Pegged({ game, tick }: { game: GameController; tick: number }) {
+  const [dismissed, setDismissed] = useState<string[]>([]);
+  void tick;
+  const who = [...game.reads].filter(([id, r]) => r.drawChaser && !dismissed.includes(id)).map(([id]) => id);
+  if (!who.length) return null;
+  const names = who.map((id) => game.nameOf(id));
+  const text = names.length === 1 ? `${names[0]} has you pegged as a draw-chaser` : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]} have you pegged as a draw-chaser`;
+  return (
+    <div className="mx-auto mt-1 flex max-w-[92%] shrink-0 items-center gap-1.5 rounded-full border border-[#6e5a26] bg-[#2a2312] py-1 pl-3 pr-1">
+      <span className="text-xs text-[#f0cb6a]">{text}</span>
+      <button aria-label="Dismiss" onClick={() => setDismissed([...dismissed, ...who])} className="h-7 w-7 rounded-full bg-[#3a301a] text-[#f0cb6a]">×</button>
     </div>
   );
 }
@@ -257,8 +282,8 @@ function Seat({ game, hand, idx, seatId, stack, xy, slot, shown, equity }: {
   );
 }
 
-function ActionPanel({ game, hand, heroTurn, ff, setFf, onNext, bump }: {
-  game: GameController; hand: Hand; heroTurn: boolean; ff: boolean; setFf: (v: boolean) => void; onNext: () => void; bump: () => void;
+function ActionPanel({ game, hand, heroTurn, ff, setFf, onNext, bump, beforeAct }: {
+  game: GameController; hand: Hand; heroTurn: boolean; ff: boolean; setFf: (v: boolean) => void; onNext: () => void; bump: () => void; beforeAct: (a: Action) => void;
 }) {
   const hi = game.heroIdx;
   const me = hi >= 0 ? hand.players[hi] : null;
@@ -274,7 +299,7 @@ function ActionPanel({ game, hand, heroTurn, ff, setFf, onNext, bump }: {
     return () => window.clearTimeout(t);
   }, [hand.done, hand, autoNext]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const act = (a: Parameters<GameController['heroAct']>[0]) => { game.heroAct(a); bump(); };
+  const act = (a: Action) => { beforeAct(a); game.heroAct(a); bump(); };
   const skipHand = () => {
     while (!hand.done && !game.isHeroTurn()) game.botStep();
     bump();
@@ -288,7 +313,7 @@ function ActionPanel({ game, hand, heroTurn, ff, setFf, onNext, bump }: {
   if (hand.done) {
     body = (
       <>
-        <Summary s={summaryFor(game, hand)} cards={cards} />
+        <Summary s={summaryFor(game, hand)} cards={cards} retro={checkpointRetro(hand)} />
         <Btn kind="primary" className="h-14 shrink-0" onClick={onNext}>Next hand</Btn>
       </>
     );
@@ -361,7 +386,7 @@ function ActionPanel({ game, hand, heroTurn, ff, setFf, onNext, bump }: {
   );
 }
 
-function Summary({ s, cards }: { s: HandSummary; cards: ReactNode }) {
+function Summary({ s, cards, retro }: { s: HandSummary; cards: ReactNode; retro: string[] }) {
   const [recap, setRecap] = useState(false);
   const h = s.hero;
   const heroLine = h.won > 0
@@ -395,6 +420,7 @@ function Summary({ s, cards }: { s: HandSummary; cards: ReactNode }) {
             ))}
           </ul>
         )}
+        {retro.map((l) => <p key={l} className="mt-2 border-t border-[#2c3a34] pt-2 text-[13px] text-[#cfd9d3]">{l}</p>)}
         <button onClick={() => setRecap(!recap)} className="mt-2 min-h-9 text-[13px] font-semibold text-gold" aria-expanded={recap}>
           {recap ? 'Hide' : 'Show'} the hand, street by street
         </button>
@@ -416,6 +442,7 @@ function Menu({ speed, fourColor, onSpeed, onFourColor, onClose, onHome, onEnd }
   speed: Speed; fourColor: boolean; onSpeed: (s: Speed) => void; onFourColor: (v: boolean) => void; onClose: () => void; onHome: () => void; onEnd: () => void;
 }) {
   const autoNext = useApp((st) => st.settings.autoNext);
+  const freq = useApp((st) => st.settings.checkpointFreq);
   const setSettings = useApp((st) => st.setSettings);
   return (
     <div className="fixed inset-0 z-20 flex items-end bg-black/60" onClick={onClose}>
@@ -431,6 +458,12 @@ function Menu({ speed, fourColor, onSpeed, onFourColor, onClose, onHome, onEnd }
           <span>Four-color deck</span>
           <input type="checkbox" checked={fourColor} onChange={(e) => onFourColor(e.target.checked)} className="h-6 w-6 accent-[#e8b64c]" />
         </label>
+        <p className="font-display text-xs tracking-[.1em] text-gold">CHECKPOINTS (READ-CHECK MODE)</p>
+        <div className="grid grid-cols-4 gap-2">
+          {([['every', 'Every'], ['big', 'Big pots'], ['random', '1 in 4'], ['off', 'Off']] as const).map(([id, name]) => (
+            <button key={id} onClick={() => void setSettings({ checkpointFreq: id })} aria-pressed={freq === id} className={`h-11 rounded-xl border font-display text-sm font-semibold ${freq === id ? 'border-gold bg-[#2a2312] text-gold' : 'border-line bg-raised'}`}>{name}</button>
+          ))}
+        </div>
         <label className="flex min-h-12 items-center justify-between rounded-xl border border-line bg-raised px-3">
           <span>Deal the next hand automatically</span>
           <input type="checkbox" checked={autoNext} onChange={(e) => void setSettings({ autoNext: e.target.checked })} className="h-6 w-6 accent-[#e8b64c]" />
