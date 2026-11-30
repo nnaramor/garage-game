@@ -4,7 +4,15 @@ import { onHeroChat } from '../bots/runtime';
 import { makeRng } from '../engine/rng';
 import { HERO, type GameController } from '../game/controller';
 import type { BanterEvent, BanterLine, Bucket, Profile } from '../profiles/types';
-import { GENERIC, HERO_LINES, LEAK, MISUSES, PILE_ON, type Misuse, type QuickChat } from './lines';
+import { GENERIC, HERO_BOUNTY, HERO_LINES, LEAK, MISUSES, PILE_ON, type Misuse, type QuickChat } from './lines';
+
+/** Did you just win a 7-2 bounty, pay one, or neither? Looks at the hand just finished, else the one before. */
+export function bountyContext(game: GameController): { kind: 'won' | 'paid' | 'none'; winners: string[] } {
+  const h = game.hand;
+  const winners = h?.done && h.result ? h.result.bounties.map((b) => h.players[b.winner].playerId) : game.prevBounties;
+  if (winners.includes(HERO)) return { kind: 'won', winners };
+  return { kind: winners.length ? 'paid' : 'none', winners };
+}
 
 export interface Said {
   id: number;
@@ -189,6 +197,22 @@ export class BanterEngine {
       if (!sticklers.length) {
         const o = this.pickFrom(bots);
         if (o) replies.push(...this.say(o, 'Uh, sure.'));
+      }
+    } else if (chat === 'brag' && bountyContext(game).kind !== 'none') {
+      const ctx = bountyContext(game);
+      if (ctx.kind === 'won') {
+        // You collect; they grumble about paying.
+        heroText = this.pickFrom(HERO_BOUNTY.won);
+        for (const id of [...bots].sort(() => this.rand() - 0.5).slice(0, this.rand() < 0.5 ? 1 : 2)) {
+          replies.push(...this.say(id, this.line(game.profiles.get(id)!, 'otherSevenDeuce', this.stateOf(game, id))));
+        }
+      } else {
+        // You pay up with a groan; the winner rubs it in, and maybe someone else who paid commiserates.
+        heroText = this.pickFrom(HERO_BOUNTY.paid);
+        const winner = ctx.winners.find((id) => id !== HERO && game.profiles.has(id));
+        if (winner) replies.push(...this.say(winner, this.line(game.profiles.get(winner)!, 'collectBounty', this.stateOf(game, winner))));
+        const other = this.pickFrom(bots.filter((id) => !ctx.winners.includes(id)));
+        if (other && this.rand() < 0.5) replies.push(...this.say(other, this.line(game.profiles.get(other)!, 'otherSevenDeuce', this.stateOf(game, other))));
       }
     } else {
       heroText = this.pickFrom(HERO_LINES[chat]);

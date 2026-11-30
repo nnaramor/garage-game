@@ -9,6 +9,7 @@ const EVENTS: [BanterEvent, string][] = [
   ['foldedToRaise', 'Folds to a bet'],
   ['sevenDeuceWin', 'Wins with 7-2'],
   ['otherSevenDeuce', "Pays someone's 7-2"],
+  ['collectBounty', 'You pay their 7-2 and groan'],
   ['stateEnter', 'Mood changes'],
   ['needleHero', 'Needles you'],
   ['beingBluffed', 'Catches your bluff'],

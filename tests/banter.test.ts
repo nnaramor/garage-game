@@ -2,7 +2,9 @@ import { describe, it, expect } from 'vitest';
 import { makeRng } from '../src/engine/rng';
 import { DEFAULT_RULES } from '../src/engine/session';
 import { GameController, HERO } from '../src/game/controller';
-import { BanterEngine } from '../src/banter/banter';
+import { BanterEngine, bountyContext } from '../src/banter/banter';
+import { HERO_BOUNTY } from '../src/banter/lines';
+import { parseCards } from '../src/engine/cards';
 import { makeProfile, sliders } from '../src/profiles/build';
 import { placeholderProfiles } from '../src/profiles/placeholders';
 import type { Profile } from '../src/profiles/types';
@@ -87,5 +89,48 @@ describe('banter', () => {
     };
     expect(count(leaky)).toBeGreaterThan(10);
     expect(count(sharp)).toBeLessThan(count(leaky) / 3);
+  });
+});
+
+
+describe('7-2 chat knows what just happened', () => {
+  const winner = makeProfile({ id: 'w', name: 'Winner', banter: { collectBounty: [{ text: 'Thank you kindly.' }] } });
+  const other = makeProfile({ id: 'o', name: 'Other', banter: { otherSevenDeuce: [{ text: 'Here. Ugh.' }] } });
+
+  function afterBounty(holder: string) {
+    const g = new GameController([winner, other], { roster: ['w', 'o'], neighbors: 0, mode: 'blind', rules: DEFAULT_RULES, seed: 2 });
+    // Deal a hand where `holder` has 7-2 and everyone else folds to it.
+    const h = g.session.newHand({ preset: { hole: { [holder]: parseCards('7c2d') } } });
+    g.hand = h;
+    g.labels = ['SB', 'BB', 'BTN'];
+    while (!h.done) {
+      const p = h.players[h.toAct];
+      if (p.playerId === holder) h.act(h.legal().canRaise ? { type: 'raise', to: h.legal().minRaiseTo } : { type: 'check' });
+      else h.act(h.legal().canCheck ? { type: 'check' } : { type: 'fold' });
+    }
+    return g;
+  }
+
+  it('after you win one, the brag collects and the table grumbles', () => {
+    const g = afterBounty(HERO);
+    expect(bountyContext(g).kind).toBe('won');
+    const { hero, replies } = new BanterEngine(makeRng(3).next).onHeroChat(g, 'brag');
+    expect(HERO_BOUNTY.won).toContain(hero[0].text);
+    expect(replies.length).toBeGreaterThan(0);
+  });
+
+  it('after you pay one, you groan and the winner rubs it in', () => {
+    const g = afterBounty('w');
+    expect(bountyContext(g).kind).toBe('paid');
+    const { hero, replies } = new BanterEngine(makeRng(3).next).onHeroChat(g, 'brag');
+    expect(HERO_BOUNTY.paid).toContain(hero[0].text);
+    expect(replies.find((r) => r.playerId === 'w')?.text).toBe('Thank you kindly.');
+  });
+
+  it('it still knows during the next hand, until that one finishes', () => {
+    const g = afterBounty('w');
+    g.finishHand();
+    g.startHand();
+    expect(bountyContext(g).kind).toBe('paid');
   });
 });

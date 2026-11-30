@@ -8,7 +8,7 @@ import { shownCards, summaryFor } from './handView';
 import { Seat } from './Seat';
 import { SpeechBubble } from './SpeechBubble';
 
-export function TableArea({ game, hand, tick, bubbles }: { game: GameController; hand: Hand; tick: number; bubbles: Bubble[] }) {
+export function TableArea({ game, hand, tick, bubbles, onHeroTap }: { game: GameController; hand: Hand; tick: number; bubbles: Bubble[]; onHeroTap?: () => void }) {
   const heroSeat = game.heroSeat;
   const shown = shownCards(hand);
   const open = game.mode === 'open';
@@ -63,7 +63,7 @@ export function TableArea({ game, hand, tick, bubbles }: { game: GameController;
           );
         }
         const idx = byseat.get(seat);
-        return <Seat key={slot} game={game} hand={hand} idx={idx} seatId={s.playerId} stack={idx !== undefined ? hand.players[idx].stack : s.stack} xy={xy} slot={slot} shown={idx !== undefined ? shown.get(idx) : undefined} equity={idx !== undefined && equity ? equity[idx] : null} />;
+        return <Seat key={slot} game={game} hand={hand} idx={idx} seatId={s.playerId} stack={idx !== undefined ? hand.players[idx].stack : s.stack} xy={xy} slot={slot} shown={idx !== undefined ? shown.get(idx) : undefined} equity={idx !== undefined && equity ? equity[idx] : null} onHeroTap={onHeroTap} />;
       })}
     </div>
     </div>

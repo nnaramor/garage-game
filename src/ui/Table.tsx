@@ -4,6 +4,7 @@ import { Btn } from './bits';
 import { useCheckpoint } from './useCheckpoint';
 import { AskSheet, RevealSheet } from './Checkpoint';
 import { useBanter } from './useBanter';
+import { bountyContext } from '../banter/banter';
 import { TopBar } from './table/TopBar';
 import { Pegged } from './table/Pegged';
 import { TableArea } from './table/TableArea';
@@ -46,10 +47,10 @@ export function Table() {
 
   return (
     <div className="mx-auto flex h-dvh max-w-[520px] flex-col overflow-hidden bg-ground">
-      <TopBar game={game} onMenu={() => setMenu(true)} onChat={settings.banter ? () => setChatOpen(!chatOpen) : null} chatOpen={chatOpen} />
+      <TopBar game={game} onMenu={() => setMenu(true)} />
       <Pegged game={game} tick={tick} />
-      <TableArea game={game} hand={hand} tick={tick} bubbles={banter.bubbles} />
-      {chatOpen && settings.banter && <ChatRow onChat={(c) => { banter.chat(c); setChatOpen(false); }} />}
+      <TableArea game={game} hand={hand} tick={tick} bubbles={banter.bubbles} onHeroTap={settings.banter ? () => setChatOpen(!chatOpen) : undefined} />
+      {chatOpen && settings.banter && <ChatRow bounty={bountyContext(game).kind} onChat={(c) => { banter.chat(c); setChatOpen(false); }} />}
       <ActionPanel game={game} hand={hand} heroTurn={heroTurn && cp.stage?.kind !== 'ask'} ff={ff} setFf={setFf} onNext={() => void saveHand()} bump={bump} beforeAct={cp.onHeroAct} />
       {cp.stage?.kind === 'ask' && <AskSheet t={cp.stage.truth} skills={cp.stage.skills} stats={cp.stats} onDone={cp.answered} />}
       {cp.stage?.kind === 'reveal' && (

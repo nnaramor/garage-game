@@ -96,7 +96,9 @@ export type BanterEvent =
   /** Said while betting; tag lines with buckets to make them leak hand strength. */
   | 'betting'
   /** Someone else won a pot. */
-  | 'otherWon';
+  | 'otherWon'
+  /** You paid this player's 7-2 bounty and grumbled about it. */
+  | 'collectBounty';
 
 export interface BanterLine {
   text: string;

@@ -55,6 +55,8 @@ export class GameController {
   /** The most recent bot decision, for banter. */
   lastDecision: { seq: number; idx: number; playerId: string; action: Action; bucket?: Bucket; street: string; facing: boolean } | null = null;
   private decisionSeq = 0;
+  /** Who won a 7-2 bounty in the last finished hand (player ids). */
+  prevBounties: string[] = [];
   /** Times the rules guy corrected you this session. */
   corrections = 0;
   /** Bot state changes from the last finished hand (for tells and banter). */
@@ -250,6 +252,7 @@ export class GameController {
       if (to && to !== from) changes.push({ playerId: p.playerId, from, to });
     });
     this.lastChanges = changes;
+    this.prevBounties = h.result.bounties.map((b) => h.players[b.winner].playerId);
 
     // Session stats and reads on you.
     for (const p of h.players) {

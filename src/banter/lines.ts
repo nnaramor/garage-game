@@ -14,6 +14,7 @@ export const GENERIC: Partial<Record<BanterEvent, string[]>> = {
   reactGroan: ['Ha.', "Don't cry about it.", 'Rough one.'],
   reactBrag: ['Show me the 7-2 first.', 'Big talk.', 'Sure you will.'],
   otherWon: ['Nice hand.', 'Good one.', 'Sheesh.'],
+  collectBounty: ['Thank you kindly.', 'Pleasure doing business.', 'Keep them coming.', 'Best dollar you ever spent.'],
   idle: ['Whose deal is it?', 'Anybody need a drink?', "I'm just here for the snacks.", 'Shuffle up.', 'What time is it?'],
 };
 
@@ -35,7 +36,13 @@ export const HERO_LINES: Record<Exclude<QuickChat, 'rules'>, string[]> = {
   needle: ['You sure about that?', 'I can smell the bluff from here.', 'Nice call. Said nobody.', 'That bet looks scared.'],
   compliment: ['Nice hand.', 'Well played.', 'Good fold.', 'Respect.'],
   groan: ['Ugh.', 'Every time.', 'Unbelievable.', 'Of course.'],
-  brag: ["Seven-deuce is coming. I can feel it.", 'Pay up, people.', 'Hand of champions, coming soon.'],
+  brag: ["Seven-deuce is coming. I can feel it.", 'One of these nights. Seven-deuce.', 'Hand of champions, coming soon.'],
+};
+
+/** Your 7-2 talk right after a bounty: collecting yours, or paying someone else's. */
+export const HERO_BOUNTY = {
+  won: ['Pay up, everybody. Seven-deuce!', 'Hand of champions. Form a line.', 'One dollar each. Exact change, please.', 'Somebody write this down.'],
+  paid: ["Here's your dollar. Frame it.", 'Worst dollar I ever spent.', 'Fine. Take it. Buy yourself something nice.', "I'll get it back. Someday.", 'Unbelievable. Here.'],
 };
 
 /**

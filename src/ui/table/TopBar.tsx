@@ -1,7 +1,7 @@
 import { HERO, type GameController } from '../../game/controller';
 import { signed } from '../bits';
 
-export function TopBar({ game, onMenu, onChat, chatOpen }: { game: GameController; onMenu: () => void; onChat: (() => void) | null; chatOpen: boolean }) {
+export function TopBar({ game, onMenu }: { game: GameController; onMenu: () => void }) {
   // Include the hand in progress: chips in front of you this hand aren't lost yet.
   const h = game.hand;
   const me = h?.players[game.heroIdx];
@@ -18,11 +18,7 @@ export function TopBar({ game, onMenu, onChat, chatOpen }: { game: GameControlle
         <span className="font-display text-xs text-muted">Hand {game.session.handNo + 1}</span>
         <span className={`font-display text-sm font-semibold ${net >= 0 ? 'text-[#7fe0a8]' : 'text-[#ff9d90]'}`}>{signed(net)}</span>
       </div>
-      {onChat ? (
-        <button aria-label="Quick chat" aria-expanded={chatOpen} onClick={onChat} className={`flex h-11 w-11 items-center justify-center rounded-full ${chatOpen ? 'bg-[#2a2312] text-gold' : ''}`}>
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" /></svg>
-        </button>
-      ) : <span className="w-11" />}
+<span className="w-11" />
     </header>
   );
 }

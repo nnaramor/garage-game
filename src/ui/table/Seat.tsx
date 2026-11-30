@@ -4,8 +4,8 @@ import { CardBack, CardFace, PosChip } from '../bits';
 import { pct, toward } from './geometry';
 import { lastActionLabel, wonAmount } from './handView';
 
-export function Seat({ game, hand, idx, seatId, stack, xy, slot, shown, equity }: {
-  game: GameController; hand: Hand; idx: number | undefined; seatId: string; stack: number; xy: [number, number]; slot: number; shown?: number[]; equity: number | null;
+export function Seat({ game, hand, idx, seatId, stack, xy, slot, shown, equity, onHeroTap }: {
+  game: GameController; hand: Hand; idx: number | undefined; seatId: string; stack: number; xy: [number, number]; slot: number; shown?: number[]; equity: number | null; onHeroTap?: () => void;
 }) {
   const isHero = seatId === HERO;
   const p = idx !== undefined ? hand.players[idx] : null;
@@ -42,10 +42,22 @@ export function Seat({ game, hand, idx, seatId, stack, xy, slot, shown, equity }
             </div>
           )
         )}
-        <div className={`min-w-[64px] rounded-lg bg-[#0a0e0c] px-1.5 py-[3px] text-center ${isHero ? `border ${acting ? 'border-gold' : 'border-[#2c3a34]'}` : ''}`}>
-          <div className="truncate text-xs font-semibold leading-[15px]">{isHero ? 'You' : game.nameOf(seatId)}</div>
-          <div className="font-display text-[11px] leading-[14px] text-muted">${stack}{equity !== null && !folded ? ` · ${Math.round(equity * 100)}%` : ''}</div>
-        </div>
+        {isHero && onHeroTap ? (
+          <button
+            onClick={onHeroTap}
+            aria-label="Quick chat"
+            className={`relative min-w-[72px] rounded-lg border bg-[#0a0e0c] px-1.5 py-[3px] text-center ${acting ? 'border-gold' : 'border-[#2c3a34]'}`}
+          >
+            <div className="truncate text-xs font-semibold leading-[15px]">You</div>
+            <div className="font-display text-[11px] leading-[14px] text-muted">${stack}{equity !== null && !folded ? ` · ${Math.round(equity * 100)}%` : ''}</div>
+            <svg className="absolute -left-2 -top-2 rounded-full bg-[#1d2622] p-[3px] text-gold" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" /></svg>
+          </button>
+        ) : (
+          <div className={`min-w-[64px] rounded-lg bg-[#0a0e0c] px-1.5 py-[3px] text-center ${isHero ? `border ${acting ? 'border-gold' : 'border-[#2c3a34]'}` : ''}`}>
+            <div className="truncate text-xs font-semibold leading-[15px]">{isHero ? 'You' : game.nameOf(seatId)}</div>
+            <div className="font-display text-[11px] leading-[14px] text-muted">${stack}{equity !== null && !folded ? ` · ${Math.round(equity * 100)}%` : ''}</div>
+          </div>
+        )}
         <div className="flex h-[18px] items-center gap-1">
           {idx !== undefined && <PosChip label={game.labels[idx]} />}
         </div>
