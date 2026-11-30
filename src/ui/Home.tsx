@@ -1,0 +1,49 @@
+import { useApp } from '../store/app';
+import { backupNow } from '../db/backup';
+import { Btn } from './bits';
+
+export function Home() {
+  const { go, profiles, backupDays, handsStored, persisted, game } = useApp();
+  const nudge = handsStored >= 30 && (backupDays === null || backupDays >= 14);
+  const onlyPlaceholders = profiles.every((p) => p.id.startsWith('ph_'));
+  return (
+    <div className="mx-auto flex min-h-dvh max-w-[520px] flex-col gap-5 px-4 pb-[max(24px,env(safe-area-inset-bottom))] pt-[max(28px,env(safe-area-inset-top))]">
+      <div>
+        <p className="font-display text-xs tracking-[.12em] text-gold">HOME GAME · $1/$2</p>
+        <h1 className="mt-1 font-display text-4xl font-bold">Garage Game</h1>
+        <p className="mt-2 text-[15px] leading-6 text-muted">Practice against the people you actually play with.</p>
+      </div>
+
+      {nudge && (
+        <div className="rounded-xl border border-[#6e5a26] bg-[#2a2312] p-4">
+          <p className="font-semibold text-[#f0cb6a]">Time for a backup</p>
+          <p className="mt-1 text-sm leading-5 text-[#e9dcb8]">
+            {backupDays === null ? "You haven't backed up yet." : `Last backup was ${backupDays} days ago.`} iPhones can clear web app storage, so save a copy to Files.
+          </p>
+          <Btn kind="primary" className="mt-3 w-full" onClick={() => void backupNow().then(() => useApp.getState().reloadProfiles())}>Back up now</Btn>
+        </div>
+      )}
+
+      {onlyPlaceholders && (
+        <div className="rounded-xl border border-line bg-surface p-4 text-sm leading-5 text-muted">
+          These are stand-in players. Import your table pack to play against your real game.
+          <Btn className="mt-3 w-full" onClick={() => go('data')}>Import table pack</Btn>
+        </div>
+      )}
+
+      <div className="flex flex-col gap-3">
+        {game ? (
+          <Btn kind="primary" className="h-16 text-lg" onClick={() => go('table')}>Back to the table</Btn>
+        ) : (
+          <Btn kind="primary" className="h-16 text-lg" onClick={() => go('roster')}>Start a session</Btn>
+        )}
+        <Btn onClick={() => go('players')}>Players ({profiles.length})</Btn>
+        <Btn onClick={() => go('data')}>Backup and import</Btn>
+      </div>
+
+      <p className="mt-auto text-center text-xs text-[#8fa198]">
+        {handsStored} hands played · storage {persisted ? 'protected' : 'not yet protected'} · offline ready
+      </p>
+    </div>
+  );
+}

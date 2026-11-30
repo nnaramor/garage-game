@@ -1,0 +1,247 @@
+import type { Card } from '../engine/cards';
+import { Hand, type Action } from '../engine/hand';
+import { Session, type SessionRules } from '../engine/session';
+import { makeRng, deriveSeed, type Rng } from '../engine/rng';
+import { computeEquity } from '../equity/equity';
+import { dealBot, decide, type BotHandState } from '../bots/bot';
+import { positionLabels } from '../bots/positions';
+import { newRuntime, afterHand, currentState, effectiveSliders, type BotRuntime } from '../bots/runtime';
+import { rollNeighbor } from '../profiles/neighbor';
+import type { Profile } from '../profiles/types';
+import { ENGINE_VERSION, type HandRecord, type InfoMode, type SessionRecord } from '../db/records';
+
+export const HERO = 'hero';
+
+export interface SessionSetup {
+  /** Profile ids of the players who showed up. */
+  roster: string[];
+  /** How many random neighbors to seat. */
+  neighbors: number;
+  mode: InfoMode;
+  rules: SessionRules;
+  seed?: number;
+}
+
+export interface StateChange {
+  playerId: string;
+  from: string | null;
+  to: string;
+}
+
+/**
+ * Runs one session: seating, dealing, bot decisions, bot states between hands.
+ * Pure game logic with no UI or storage; the store wraps it.
+ */
+export class GameController {
+  readonly session: Session;
+  readonly mode: InfoMode;
+  readonly profiles = new Map<string, Profile>();
+  readonly runtimes = new Map<string, BotRuntime>();
+  readonly record: SessionRecord;
+  hand: Hand | null = null;
+  labels: string[] = [];
+  private botStates = new Map<string, BotHandState>();
+  private botRng: Rng = makeRng(1);
+  private stateAtDeal: Record<string, string> = {};
+  private voluntary = new Set<string>();
+  private handStartedAt = '';
+  /** Bot state changes from the last finished hand (for tells and banter). */
+  lastChanges: StateChange[] = [];
+
+  constructor(allProfiles: Profile[], setup: SessionSetup) {
+    const seed = setup.seed ?? (Date.now() % 2 ** 31);
+    const rng = makeRng(deriveSeed(seed, 'setup'));
+    const chosen = setup.roster.map((id) => allProfiles.find((p) => p.id === id)).filter((p): p is Profile => !!p);
+    for (let i = 0; i < setup.neighbors; i++) chosen.push(rollNeighbor(rng, chosen.map((p) => p.name), `nb_${seed.toString(36)}_${i}`));
+    if (chosen.length > 8) throw new Error('At most 8 opponents fit at a 9-seat table');
+    if (chosen.length < 1) throw new Error('Pick at least one opponent');
+
+    // Random seating; empty seats stay empty.
+    const seats: (string | null)[] = new Array(9).fill(null);
+    const ids = [HERO, ...chosen.map((p) => p.id)];
+    const order = [...Array(9).keys()].sort(() => rng.next() - 0.5);
+    ids.forEach((id, k) => (seats[order[k]] = id));
+
+    for (const p of chosen) {
+      this.profiles.set(p.id, p);
+      this.runtimes.set(p.id, newRuntime(p, rng));
+    }
+    this.mode = setup.mode;
+    this.session = new Session(
+      setup.rules,
+      seats.flatMap((id, seat) => (id ? [{ playerId: id, seat }] : [])),
+      seed,
+    );
+    this.record = {
+      id: `s_${seed.toString(36)}_${Date.now().toString(36)}`,
+      startedAt: new Date().toISOString(),
+      seed,
+      mode: setup.mode,
+      rules: setup.rules,
+      seats,
+      realSliders: Object.fromEntries([...this.runtimes].map(([id, rt]) => [id, rt.base])),
+      neighbors: Object.fromEntries(chosen.filter((p) => p.neighbor).map((p) => [p.id, { name: p.name, archetype: p.hiddenArchetype ?? 'unknown' }])),
+      hands: 0,
+      net: {},
+      rebuys: {},
+      sevenDeuceWins: {},
+    };
+  }
+
+  get heroSeat(): number {
+    return this.session.seats.findIndex((s) => s?.playerId === HERO);
+  }
+
+  nameOf(id: string): string {
+    return id === HERO ? 'You' : this.profiles.get(id)?.name ?? id;
+  }
+
+  /** Visible physical tell for a bot right now (dozing, on the phone). */
+  tellOf(id: string): 'dozing' | 'phone' | null {
+    const p = this.profiles.get(id);
+    const rt = this.runtimes.get(id);
+    if (!p || !rt) return null;
+    const t = currentState(rt, p)?.tell;
+    return t === 'dozing' || t === 'phone' ? t : null;
+  }
+
+  stateName(id: string): string | null {
+    const p = this.profiles.get(id);
+    const rt = this.runtimes.get(id);
+    return p && rt ? currentState(rt, p)?.name ?? null : null;
+  }
+
+  startHand(): Hand {
+    const h = this.session.newHand();
+    this.hand = h;
+    this.labels = positionLabels(h.players.length);
+    this.botRng = makeRng(this.session.botSeed());
+    this.botStates.clear();
+    this.voluntary.clear();
+    this.handStartedAt = new Date().toISOString();
+    this.stateAtDeal = {};
+    for (const p of h.players) {
+      if (p.playerId === HERO) continue;
+      const prof = this.profiles.get(p.playerId)!;
+      const rt = this.runtimes.get(p.playerId)!;
+      this.botStates.set(p.playerId, dealBot(rt, prof, p.hole, this.botRng));
+      this.stateAtDeal[p.playerId] = rt.stateId ?? '';
+    }
+    return h;
+  }
+
+  get heroIdx(): number {
+    return this.hand ? this.hand.players.findIndex((p) => p.playerId === HERO) : -1;
+  }
+
+  isHeroTurn(): boolean {
+    return !!this.hand && !this.hand.done && this.hand.toAct === this.heroIdx;
+  }
+
+  private noteVoluntary(idx: number, a: Action) {
+    const h = this.hand!;
+    if (h.street === 'preflop' && (a.type === 'call' || a.type === 'raise')) this.voluntary.add(h.players[idx].playerId);
+  }
+
+  /** Let the bot whose turn it is act. Returns the action taken. */
+  botStep(): Action {
+    const h = this.hand!;
+    const i = h.toAct;
+    const id = h.players[i].playerId;
+    if (id === HERO) throw new Error("It's your turn");
+    const { action } = decide(h, i, this.labels, this.profiles.get(id)!, this.runtimes.get(id)!, this.botStates.get(id)!, this.botRng);
+    this.noteVoluntary(i, action);
+    h.act(action);
+    return action;
+  }
+
+  heroAct(a: Action) {
+    const h = this.hand!;
+    if (!this.isHeroTurn()) throw new Error('Not your turn');
+    this.noteVoluntary(h.toAct, a);
+    h.act(a);
+  }
+
+  /** Everyone's equity right now (Open mode). Exact on the flop and later. */
+  liveEquity(): number[] | null {
+    const h = this.hand;
+    if (!h) return null;
+    const live = h.live;
+    if (live.length < 2) return null;
+    const r = computeEquity({
+      players: live.map((i) => ({ kind: 'hand' as const, cards: h.players[i].hole })),
+      board: h.board,
+      iterations: 4000,
+      seed: 7,
+    });
+    const out = new Array(h.players.length).fill(0);
+    live.forEach((i, k) => (out[i] = r.equity[k]));
+    return out;
+  }
+
+  /** Did this player lose at showdown after being at least 70% to win on the turn? */
+  private badBeat(idx: number): boolean {
+    const h = this.hand!;
+    const r = h.result!;
+    if (!r.showdown || h.board.length < 5 || h.players[idx].folded) return false;
+    if (r.net[idx] >= 0) return false;
+    const live = h.live;
+    const eq = computeEquity({ players: live.map((i) => ({ kind: 'hand' as const, cards: h.players[i].hole as Card[] })), board: h.board.slice(0, 4) });
+    return eq.equity[live.indexOf(idx)] >= 0.7;
+  }
+
+  /** Settle the hand, move bot states, and return the record to store. */
+  finishHand(): HandRecord {
+    const h = this.hand!;
+    if (!h.done || !h.result) throw new Error('Hand not finished');
+    const bb = h.cfg.bb;
+    const changes: StateChange[] = [];
+    h.players.forEach((p, i) => {
+      if (p.playerId === HERO) return;
+      const prof = this.profiles.get(p.playerId)!;
+      const rt = this.runtimes.get(p.playerId)!;
+      const from = rt.stateId;
+      const to = afterHand(rt, prof, { netBB: h.result!.net[i] / bb, voluntary: this.voluntary.has(p.playerId), badBeat: this.badBeat(i) }, this.botRng);
+      if (to && to !== from) changes.push({ playerId: p.playerId, from, to });
+    });
+    this.lastChanges = changes;
+
+    for (const b of h.result.bounties) {
+      const id = h.players[b.winner].playerId;
+      this.record.sevenDeuceWins[id] = (this.record.sevenDeuceWins[id] ?? 0) + 1;
+    }
+    const rec: HandRecord = {
+      id: `${this.record.id}_h${this.session.handNo}`,
+      sessionId: this.record.id,
+      handNo: this.session.handNo,
+      startedAt: this.handStartedAt,
+      engineVersion: ENGINE_VERSION,
+      deckSeed: h.cfg.deckSeed,
+      botSeed: this.session.botSeed(),
+      button: h.cfg.button,
+      players: h.players.map((p, i) => ({ playerId: p.playerId, seat: p.seat, startStack: p.startStack, hole: p.hole, position: this.labels[i] })),
+      board: [...h.board],
+      events: [...h.events],
+      result: h.result,
+      heroIdx: this.heroIdx,
+      botStates: this.stateAtDeal,
+    };
+    const rep = this.session.finishHand();
+    for (const id of rep.rebuys) this.record.rebuys[id] = (this.record.rebuys[id] ?? 0) + 1;
+    this.record.hands = this.session.handNo;
+    this.record.net = Object.fromEntries(this.session.seats.flatMap((s) => (s ? [[s.playerId, s.stack - s.invested]] : [])));
+    return rec;
+  }
+
+  endSession(): SessionRecord {
+    this.record.endedAt = new Date().toISOString();
+    return this.record;
+  }
+
+  /** The bot's real (drifted) sliders and current effective sliders, for the session report. */
+  reveal(id: string) {
+    const p = this.profiles.get(id)!;
+    const rt = this.runtimes.get(id)!;
+    return { profile: p, real: rt.base, now: effectiveSliders(rt, p) };
+  }
+}

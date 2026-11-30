@@ -12,6 +12,8 @@
     "bench": "vitest bench --run"
   },
   "dependencies": {
+    "@fontsource/inter": "^5.1.0",
+    "@fontsource/space-grotesk": "^5.1.0",
     "dexie": "^4.0.10",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",

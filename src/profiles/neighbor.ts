@@ -10,7 +10,7 @@ const NAMES = [
 const clamp = (v: number) => Math.max(1, Math.min(10, Math.round(v)));
 
 /** Roll a fresh unknown player, skewed loose-passive. */
-export function rollNeighbor(rng: Rng, usedNames: string[] = []): Profile {
+export function rollNeighbor(rng: Rng, usedNames: string[] = [], id: string = newId('nb')): Profile {
   const free = NAMES.filter((n) => !usedNames.includes(n));
   const name = (free.length ? free : NAMES)[rng.int((free.length ? free : NAMES).length)];
   // Average of two uniforms leans toward the middle; shift for the skew.
@@ -32,7 +32,7 @@ export function rollNeighbor(rng: Rng, usedNames: string[] = []): Profile {
     v = [3 + 3 * tri(), 5 + 3 * tri(), 5 + 4 * tri(), 3 + 3 * tri(), 3 + 4 * tri(), 2 + 4 * tri(), 6 + 4 * tri(), 1 + 3 * tri()];
   }
   return makeProfile({
-    id: newId('nb'),
+    id,
     name,
     archetype: 'unknown',
     hiddenArchetype: archetype,

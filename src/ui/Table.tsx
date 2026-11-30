@@ -1,0 +1,377 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useApp, SPEED_MS, type Speed } from '../store/app';
+import { HERO, type GameController } from '../game/controller';
+import type { Hand, HandEvent } from '../engine/hand';
+import { describe as describeHand } from '../engine/evaluator';
+import { CardBack, CardFace, EmptySlot, PosChip, Btn, signed } from './bits';
+
+/** Seat centers on a 390×520 table, slot 0 = you at the bottom, then clockwise (to your left). */
+const SLOTS: [number, number][] = [
+  [195, 476], [68, 404], [40, 284], [60, 164], [130, 64], [260, 64], [330, 164], [350, 284], [322, 404],
+];
+const CENTER: [number, number] = [195, 262];
+const pct = ([x, y]: [number, number]) => ({ left: `${(x / 390) * 100}%`, top: `${(y / 520) * 100}%` });
+const toward = ([x, y]: [number, number], t: number): [number, number] => [x + (CENTER[0] - x) * t, y + (CENTER[1] - y) * t];
+const offsetX = ([x, y]: [number, number], dx: number): [number, number] => [x + (x > CENTER[0] ? -dx : dx), y];
+
+function lastActionLabel(h: Hand, idx: number): string | null {
+  let label: string | null = null;
+  let betMade = h.street === 'preflop';
+  for (const e of h.events as HandEvent[]) {
+    if (e.kind === 'street') { betMade = false; label = null; continue; }
+    if (e.kind !== 'action') continue;
+    if (e.street !== h.street) continue;
+    if (e.player === idx) {
+      const a = e.action;
+      label = a.type === 'raise' ? `${e.allIn ? 'All-in' : betMade ? 'Raise' : 'Bet'} $${a.to}` : a.type === 'call' ? (e.allIn ? 'All-in' : 'Call') : a.type === 'check' ? 'Check' : 'Fold';
+    }
+    if (e.action.type === 'raise') betMade = true;
+  }
+  if (h.players[idx].folded) return 'Fold';
+  return label;
+}
+
+function shownCards(h: Hand): Map<number, number[]> {
+  const m = new Map<number, number[]>();
+  for (const e of h.events) if (e.kind === 'show') m.set(e.player, e.cards);
+  return m;
+}
+
+export function Table() {
+  const { game, tick, bump, settings, saveHand, endSession, go, setSettings } = useApp();
+  const [ff, setFf] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const timer = useRef<number | undefined>(undefined);
+
+  const hand = game?.hand ?? null;
+  const heroTurn = !!game?.isHeroTurn();
+
+  // Drive the bots.
+  useEffect(() => {
+    if (!game || !hand || hand.done || heroTurn) {
+      if (heroTurn && ff) setFf(false);
+      return;
+    }
+    timer.current = window.setTimeout(() => {
+      game.botStep();
+      bump();
+    }, ff ? 40 : SPEED_MS[settings.speed]);
+    return () => window.clearTimeout(timer.current);
+  }, [tick, ff, heroTurn, game, hand, bump, settings.speed]);
+
+  // New hand: stop fast-forwarding.
+  useEffect(() => setFf(false), [hand]);
+
+  if (!game || !hand) {
+    return <div className="p-6"><Btn onClick={() => go('home')}>Home</Btn></div>;
+  }
+
+  return (
+    <div className="mx-auto flex h-dvh max-w-[520px] flex-col overflow-hidden bg-ground">
+      <TopBar game={game} onMenu={() => setMenu(true)} />
+      <TableArea game={game} hand={hand} tick={tick} />
+      <ActionPanel game={game} hand={hand} heroTurn={heroTurn} ff={ff} setFf={setFf} onNext={() => void saveHand()} bump={bump} />
+      {menu && (
+        <Menu
+          speed={settings.speed}
+          fourColor={settings.fourColor}
+          onSpeed={(s) => void setSettings({ speed: s })}
+          onFourColor={(v) => void setSettings({ fourColor: v })}
+          onClose={() => setMenu(false)}
+          onHome={() => { setMenu(false); go('home'); }}
+          onEnd={() => { setMenu(false); void endSession(); }}
+        />
+      )}
+    </div>
+  );
+}
+
+function TopBar({ game, onMenu }: { game: GameController; onMenu: () => void }) {
+  // Include the hand in progress: chips in front of you this hand aren't lost yet.
+  const h = game.hand;
+  const me = h?.players[game.heroIdx];
+  const seat = game.session.seatOf(HERO)!;
+  const net = me ? me.stack + (h!.done ? 0 : me.total) - seat.invested : game.session.net(HERO);
+  const modeName = { blind: 'BLIND', readcheck: 'READ-CHECK', open: 'OPEN' }[game.mode];
+  return (
+    <header className="flex h-[52px] shrink-0 items-center justify-between border-b border-[#1e2925] px-2 pt-[env(safe-area-inset-top)] box-content">
+      <button aria-label="Menu" onClick={onMenu} className="flex h-11 w-11 items-center justify-center">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+      </button>
+      <div className="flex items-center gap-2">
+        <span className="rounded-full bg-[#1d2622] px-2.5 py-1 font-display text-xs font-semibold text-gold">{modeName}</span>
+        <span className="font-display text-xs text-muted">Hand {game.session.handNo + 1}</span>
+        <span className={`font-display text-sm font-semibold ${net >= 0 ? 'text-[#7fe0a8]' : 'text-[#ff9d90]'}`}>{signed(net)}</span>
+      </div>
+      <span className="w-11" />
+    </header>
+  );
+}
+
+function TableArea({ game, hand, tick }: { game: GameController; hand: Hand; tick: number }) {
+  const heroSeat = game.heroSeat;
+  const shown = shownCards(hand);
+  const open = game.mode === 'open';
+  const equity = useMemo(() => (open && !hand.done ? game.liveEquity() : null), [open, game, hand, hand.done, hand.board.length, hand.live.length, tick]); // eslint-disable-line react-hooks/exhaustive-deps
+  const potBehind = hand.pot - hand.players.reduce((s, p) => s + p.committed, 0);
+  const byseat = new Map(hand.players.map((p, i) => [p.seat, i]));
+  const btnSlot = (hand.players[hand.btnIdx].seat - heroSeat + 9) % 9;
+
+  return (
+    <div className="relative mx-auto aspect-[390/520] max-h-full w-full min-h-0 flex-1">
+      <div
+        className="absolute rounded-[50%] border-[10px] border-[#3b2b1e] shadow-[inset_0_0_30px_rgba(0,0,0,.45)]"
+        style={{ left: '6%', right: '6%', top: '8%', bottom: '10%', background: 'radial-gradient(ellipse at center,#22684a 0%,#174a34 70%,#123b2a 100%)' }}
+      />
+      <div className="absolute left-0 right-0 text-center font-display text-sm font-semibold text-[#f3e7c4]" style={{ top: `${(196 / 520) * 100}%` }}>
+        Pot ${hand.done ? hand.result!.pots.reduce((t, p) => t + p.amount, 0) : potBehind}
+      </div>
+      <div className="absolute left-1/2 flex -translate-x-1/2 gap-1.5" style={{ top: `${(222 / 520) * 100}%` }}>
+        {[0, 1, 2, 3, 4].map((k) => (hand.board[k] !== undefined ? <CardFace key={k} c={hand.board[k]} /> : <EmptySlot key={k} />))}
+      </div>
+
+      {/* Dealer button */}
+      <span
+        className="absolute flex h-6 w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-[#fbfaf6] font-display text-xs font-bold text-[#151c19]"
+        style={pct(offsetX(toward(SLOTS[btnSlot], 0.22), 34))}
+        aria-label="Dealer button"
+      >
+        D
+      </span>
+
+      {SLOTS.map((xy, slot) => {
+        const seat = (heroSeat + slot) % 9;
+        const s = game.session.seats[seat];
+        if (!s) {
+          return (
+            <div key={slot} className="absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center opacity-50" style={pct(xy)}>
+              <span className="flex h-11 w-11 items-center justify-center rounded-full border-2 border-dashed border-[#4b6157] text-[#6d8077]">+</span>
+            </div>
+          );
+        }
+        const idx = byseat.get(seat);
+        return <Seat key={slot} game={game} hand={hand} idx={idx} seatId={s.playerId} stack={idx !== undefined ? hand.players[idx].stack : s.stack} xy={xy} slot={slot} shown={idx !== undefined ? shown.get(idx) : undefined} equity={idx !== undefined && equity ? equity[idx] : null} />;
+      })}
+
+      {hand.done && <Outcome game={game} hand={hand} />}
+    </div>
+  );
+}
+
+function Seat({ game, hand, idx, seatId, stack, xy, slot, shown, equity }: {
+  game: GameController; hand: Hand; idx: number | undefined; seatId: string; stack: number; xy: [number, number]; slot: number; shown?: number[]; equity: number | null;
+}) {
+  const isHero = seatId === HERO;
+  const p = idx !== undefined ? hand.players[idx] : null;
+  const folded = !p || p.folded;
+  const acting = !!p && !hand.done && hand.toAct === idx;
+  const profile = game.profiles.get(seatId);
+  const tell = game.tellOf(seatId);
+  const action = p && idx !== undefined ? lastActionLabel(hand, idx) : null;
+  const open = game.mode === 'open';
+  const faceUp = !isHero && p && !p.folded && (shown || open) ? (shown ?? p.hole) : null;
+  const inHand = !isHero && p && !p.folded;
+
+  return (
+    <>
+      <div className={`absolute flex w-[76px] -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-[3px] transition-opacity ${folded && !isHero ? 'opacity-40' : ''}`} style={pct(xy)}>
+        {!isHero && (
+          faceUp ? (
+            <div className="flex h-[44px] items-center gap-0.5">{faceUp.map((c) => <CardFace key={c} c={c} size="sm" />)}</div>
+          ) : (
+            <div className={`relative flex h-11 w-11 items-center justify-center rounded-full border-2 bg-[#26332d] font-display text-[15px] font-semibold ${acting ? 'border-gold shadow-[0_0_0_3px_rgba(232,182,76,.35)]' : 'border-[#4b6157]'}`}>
+              {profile?.initials ?? '??'}
+              {tell === 'dozing' && <span className="absolute -right-2 -top-2 rounded-full border border-[#4b6157] bg-surface px-1 font-display text-[10px] text-[#cfd9d3]">zz</span>}
+              {tell === 'phone' && (
+                <span className="absolute -right-2 -top-2 flex h-[18px] w-[18px] items-center justify-center rounded-full border border-[#4b6157] bg-surface" aria-label="on the phone">
+                  <svg width="9" height="12" viewBox="0 0 9 12" aria-hidden="true"><rect x="0.75" y="0.75" width="7.5" height="10.5" rx="1.5" fill="none" stroke="#cfd9d3" strokeWidth="1.3" /></svg>
+                </span>
+              )}
+              {inHand && (
+                <span className="absolute -bottom-1 -right-4 flex" aria-label="in the hand">
+                  <span className="-rotate-12"><CardBack size="xs" /></span>
+                  <span className="-ml-1.5 rotate-6"><CardBack size="xs" /></span>
+                </span>
+              )}
+            </div>
+          )
+        )}
+        <div className={`min-w-[64px] rounded-lg bg-[#0a0e0c] px-1.5 py-[3px] text-center ${isHero ? `border ${acting ? 'border-gold' : 'border-[#2c3a34]'}` : ''}`}>
+          <div className="truncate text-xs font-semibold leading-[15px]">{isHero ? 'You' : game.nameOf(seatId)}</div>
+          <div className="font-display text-[11px] leading-[14px] text-muted">${stack}{equity !== null && !folded ? ` · ${Math.round(equity * 100)}%` : ''}</div>
+        </div>
+        <div className="flex h-[18px] items-center gap-1">
+          {idx !== undefined && <PosChip label={game.labels[idx]} />}
+        </div>
+        {action && !hand.done && (
+          <span className="absolute -top-4 whitespace-nowrap rounded-full bg-[#fbfaf6] px-2 py-[1px] text-[11px] font-semibold text-[#151c19]">{action}</span>
+        )}
+      </div>
+      {p && p.committed > 0 && !hand.done && (
+        <div className="absolute flex -translate-x-1/2 -translate-y-1/2 items-center gap-1" style={pct(toward(xy, slot === 0 ? 0.3 : 0.42))}>
+          <span className="h-4 w-4 rounded-full border-[3px] border-dotted border-[#fbfaf6] bg-[#d4313a]" aria-hidden="true" />
+          <span className="font-display text-[13px] font-semibold text-[#fbfaf6]">${p.committed}</span>
+        </div>
+      )}
+    </>
+  );
+}
+
+function Outcome({ game, hand }: { game: GameController; hand: Hand }) {
+  const r = hand.result!;
+  const lines: string[] = [];
+  const shownValue = (i: number) => {
+    for (const e of hand.events) if (e.kind === 'show' && e.player === i && e.value >= 0) return describeHand(e.value);
+    return '';
+  };
+  r.pots.forEach((pot, k) => {
+    const names = pot.winners.map((w) => game.nameOf(hand.players[w].playerId));
+    const value = r.showdown ? shownValue(pot.winners[0]) : '';
+    const potName = r.pots.length > 1 ? (k === 0 ? 'main pot' : `side pot ${k}`) : 'the pot';
+    lines.push(`${names.join(' and ')} ${names.length > 1 ? 'split' : 'wins'} ${potName} ($${pot.amount})${value ? ` · ${value}` : ''}`);
+  });
+  return (
+    <div className="absolute left-1/2 top-[63%] w-[78%] -translate-x-1/2 rounded-xl bg-[#0a0e0c]/90 px-3 py-2 text-center text-[13px] leading-[18px]">
+      {lines.map((l) => <p key={l}>{l}</p>)}
+      {r.bounties.map((b) => (
+        <p key={b.winner} className="mt-1 font-display font-semibold text-gold">
+          7-2! Everyone pays {game.nameOf(hand.players[b.winner].playerId)} $1
+        </p>
+      ))}
+    </div>
+  );
+}
+
+function ActionPanel({ game, hand, heroTurn, ff, setFf, onNext, bump }: {
+  game: GameController; hand: Hand; heroTurn: boolean; ff: boolean; setFf: (v: boolean) => void; onNext: () => void; bump: () => void;
+}) {
+  const hi = game.heroIdx;
+  const me = hi >= 0 ? hand.players[hi] : null;
+  const legal = heroTurn ? hand.legal() : null;
+  const [raiseTo, setRaiseTo] = useState(0);
+  useEffect(() => { if (legal) setRaiseTo(legal.minRaiseTo); }, [heroTurn, hand.street]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Auto-advance to the next hand after a short pause.
+  useEffect(() => {
+    if (!hand.done) return;
+    const t = window.setTimeout(onNext, 4500);
+    return () => window.clearTimeout(t);
+  }, [hand.done, hand]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const act = (a: Parameters<GameController['heroAct']>[0]) => { game.heroAct(a); bump(); };
+  const skipHand = () => {
+    while (!hand.done && !game.isHeroTurn()) game.botStep();
+    bump();
+  };
+
+  const cards = me && (
+    <div className="flex gap-1.5">{me.hole.map((c) => <CardFace key={c} c={c} size="lg" dim={me.folded} />)}</div>
+  );
+
+  let body;
+  if (hand.done) {
+    const net = hand.result!.net[hi];
+    body = (
+      <>
+        <div className="flex items-center gap-3">
+          {cards}
+          <div>
+            <p className="font-display text-lg font-semibold">{net > 0 ? `You won ${signed(net)}` : net < 0 ? `You lost $${-net}` : 'Hand over'}</p>
+            <p className="text-sm text-muted">Next hand starts in a moment</p>
+          </div>
+        </div>
+        <Btn kind="primary" className="h-14" onClick={onNext}>Next hand</Btn>
+      </>
+    );
+  } else if (heroTurn && legal) {
+    const pot = hand.pot;
+    const isBet = hand.currentBet === 0;
+    const sizeTo = (f: number) => Math.max(legal.minRaiseTo, Math.min(legal.maxRaiseTo, Math.round(isBet ? f * pot : hand.currentBet + f * (pot + legal.callAmount))));
+    const quick: [string, number][] = [['½', sizeTo(0.5)], ['⅔', sizeTo(2 / 3)], ['Pot', sizeTo(1)], ['All-in', legal.maxRaiseTo]];
+    const allIn = raiseTo >= legal.maxRaiseTo;
+    body = (
+      <>
+        <div className="flex items-center gap-3">
+          {cards}
+          <div className="flex flex-col gap-0.5">
+            <span className="text-[13px] text-muted">{hand.street[0].toUpperCase() + hand.street.slice(1)} · {game.labels[hi]}</span>
+            <span className="font-display text-base font-semibold">{legal.canCheck ? 'Check or bet' : `To call $${legal.callAmount}`} · pot ${pot}</span>
+            {!legal.canCheck && hand.street !== 'preflop' && <span className="text-xs text-muted">Calling needs {Math.round((legal.callAmount / (pot + legal.callAmount)) * 100)}% equity</span>}
+          </div>
+        </div>
+        {legal.canRaise && (
+          <>
+            <div className="grid grid-cols-4 gap-2">
+              {quick.map(([l, v]) => (
+                <button key={l} onClick={() => setRaiseTo(v)} className={`h-10 rounded-[10px] border font-display text-sm font-semibold ${raiseTo === v ? 'border-raise bg-[#2a1f12] text-[#f5b25e]' : 'border-line bg-raised'}`}>{l}</button>
+              ))}
+            </div>
+            <div className="flex items-center gap-2.5">
+              <label htmlFor="amt" className="text-xs text-muted">{isBet ? 'Bet' : 'Raise to'}</label>
+              <input id="amt" type="range" min={legal.minRaiseTo} max={legal.maxRaiseTo} step={1} value={raiseTo} onChange={(e) => setRaiseTo(Number(e.target.value))} className="h-8 flex-1 accent-[#e8902a]" />
+              <span className="min-w-[44px] text-right font-display text-[15px] font-semibold">${raiseTo}</span>
+            </div>
+          </>
+        )}
+        <div className="grid grid-cols-3 gap-2">
+          <Btn kind="fold" className="h-14" onClick={() => act({ type: 'fold' })}>Fold</Btn>
+          <Btn kind="call" className="h-14" onClick={() => act(legal.canCheck ? { type: 'check' } : { type: 'call' })}>
+            {legal.canCheck ? 'Check' : `Call $${legal.callAmount}`}
+          </Btn>
+          <Btn kind="raise" className="h-14" disabled={!legal.canRaise} onClick={() => act({ type: 'raise', to: raiseTo })}>
+            {allIn ? `All-in $${raiseTo}` : `${isBet ? 'Bet' : 'Raise'} $${raiseTo}`}
+          </Btn>
+        </div>
+      </>
+    );
+  } else {
+    const waiting = game.nameOf(hand.players[hand.toAct].playerId);
+    const inHand = me && !me.folded;
+    body = (
+      <>
+        <div className="flex items-center gap-3">
+          {cards}
+          <div>
+            <p className="font-display text-base font-semibold">{waiting} is thinking…</p>
+            <p className="text-sm text-muted">{inHand ? (me!.allIn ? "You're all-in" : 'Waiting for your turn') : 'You folded'}</p>
+          </div>
+        </div>
+        {inHand && !me!.allIn ? (
+          <Btn className="h-12" onClick={() => setFf(!ff)}>{ff ? 'Normal speed' : 'Fast-forward to my turn'}</Btn>
+        ) : (
+          <Btn className="h-12" onClick={skipHand}>Skip to the end of the hand</Btn>
+        )}
+      </>
+    );
+  }
+
+  return (
+    <section className="flex shrink-0 flex-col gap-3 border-t border-[#1e2925] bg-[#121916] px-4 pb-[max(16px,env(safe-area-inset-bottom))] pt-3">
+      {body}
+    </section>
+  );
+}
+
+function Menu({ speed, fourColor, onSpeed, onFourColor, onClose, onHome, onEnd }: {
+  speed: Speed; fourColor: boolean; onSpeed: (s: Speed) => void; onFourColor: (v: boolean) => void; onClose: () => void; onHome: () => void; onEnd: () => void;
+}) {
+  return (
+    <div className="fixed inset-0 z-20 flex items-end bg-black/60" onClick={onClose}>
+      <div className="mx-auto flex w-full max-w-[520px] flex-col gap-3 rounded-t-2xl border-t border-line bg-surface p-4 pb-[max(20px,env(safe-area-inset-bottom))]" onClick={(e) => e.stopPropagation()}>
+        <div className="mx-auto h-1 w-10 rounded bg-[#3a4a43]" />
+        <p className="font-display text-xs tracking-[.1em] text-gold">BOT SPEED</p>
+        <div className="grid grid-cols-3 gap-2">
+          {(['slow', 'normal', 'fast'] as Speed[]).map((s) => (
+            <button key={s} onClick={() => onSpeed(s)} aria-pressed={speed === s} className={`h-11 rounded-xl border font-display font-semibold capitalize ${speed === s ? 'border-gold bg-[#2a2312] text-gold' : 'border-line bg-raised'}`}>{s}</button>
+          ))}
+        </div>
+        <label className="flex min-h-12 items-center justify-between rounded-xl border border-line bg-raised px-3">
+          <span>Four-color deck</span>
+          <input type="checkbox" checked={fourColor} onChange={(e) => onFourColor(e.target.checked)} className="h-6 w-6 accent-[#e8b64c]" />
+        </label>
+        <Btn onClick={onHome}>Pause and go home</Btn>
+        <Btn kind="primary" onClick={onEnd}>End session and see results</Btn>
+      </div>
+    </div>
+  );
+}
