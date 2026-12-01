@@ -9,14 +9,18 @@ import { TOLERANCE, skillStats, type AnswerRecord, type Skill } from '../trainin
 import { isStandIn } from '../profiles/edit';
 import { Btn, CardFace, PosChip, Screen } from './bits';
 import { Bars, Stepper } from './Checkpoint';
+import { BadSpots, loadBadSpots } from './BadSpots';
 
 const SKILL_OF: Record<DrillKind, Skill> = { outs: 'outs', potodds: 'potodds', nuts: 'nuts', beats: 'nuts', range: 'range', opening: 'opening' };
 const ROUND_SECONDS = 300;
 
 export function Drills() {
   const { go, answers } = useApp();
-  const [mode, setMode] = useState<'menu' | 'lesson' | { kinds: DrillKind[] }>('menu');
+  const [mode, setMode] = useState<'menu' | 'lesson' | 'spots' | { kinds: DrillKind[] }>('menu');
+  const [badCount, setBadCount] = useState<number | null>(null);
+  useEffect(() => { if (mode === 'menu') void loadBadSpots().then((x) => setBadCount(x.length)); }, [mode]);
   const stats = useMemo(() => skillStats(answers), [answers]);
+  if (mode === 'spots') return <BadSpots back={() => setMode('menu')} />;
   if (mode === 'lesson') return <PositionsLesson back={() => setMode('menu')} start={() => setMode({ kinds: ['opening'] })} />;
   if (mode !== 'menu') return <Run kinds={mode.kinds} back={() => setMode('menu')} />;
   const pct = (s: Skill) => (stats[s].recent === null ? 'new' : `${Math.round(stats[s].recent! * 100)}%`);
@@ -24,6 +28,13 @@ export function Drills() {
     <Screen title="Drills" kicker="5 MINUTES" back={() => go('home')}>
       <p className="-mt-2 text-sm leading-5 text-muted">Short, fast reps. Anything you miss comes back a few questions later, then less often as you get it right.</p>
       <Btn kind="primary" className="h-14" onClick={() => setMode({ kinds: DRILLS.map((d) => d.kind) })}>Mixed round</Btn>
+      <button onClick={() => setMode('spots')} className="flex min-h-14 w-full items-center justify-between rounded-xl border border-loss-line bg-loss-tint px-3 py-2 text-left">
+        <span>
+          <span className="block font-semibold">Replay your bad spots</span>
+          <span className="block text-xs text-muted">Hands where instant feedback flagged a mistake. Same cards, choose again.</span>
+        </span>
+        <span className="font-display text-sm text-loss">{badCount ?? ''}</span>
+      </button>
       <ul className="flex flex-col gap-2">
         {DRILLS.map((d) => (
           <li key={d.kind}>

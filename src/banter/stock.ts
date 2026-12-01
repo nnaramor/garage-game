@@ -296,3 +296,36 @@ export const LEAK_LINES: Record<'nuts' | 'strong' | 'medium' | 'air' | 'weakDraw
   weakDraw: ['Uh… bet.', 'Bet. Hoping.', 'A little bet. A prayer.'],
   air: ['Uh… bet.', "I'll just put this out here.", 'Bet. Probably.', 'Totally have it. Bet.', 'Big bet. Very big. Very real.', 'I definitely have a hand. Bet.'],
 };
+
+/**
+ * What players say when something has happened more than once tonight. {n} "three", {N} "Three",
+ * {times} "twice" / "three times", {Times} capitalized.
+ */
+export type MemoryKind = 'wonAgain' | 'lostAgain' | 'youAgain' | 'ownYou';
+export const MEMORY: Record<MemoryKind, StockLine[]> = {
+  wonAgain: parse([
+    "That's {n} pots for me tonight.", '{N} tonight. Who’s counting? Me.', 'Number {n}. Keep them coming.', "I'm on a heater. That's {n}.",
+    'Somebody keep track. That’s {n}.', '{N} pots. This is my garage now.', 'Am I the main character tonight? That’s {n}.',
+    'loud|That’s {n} tonight! Somebody stop me!', 'loud|{N}! {N} pots! Write it on the whiteboard!',
+    'terse|{N}.', 'terse|{N} tonight.',
+    'grump|{N} pots tonight and I’m still down.', 'nerd|{N} pots won. Running above expectation.', 'green|Is {n} a lot? It feels like a lot.',
+  ]),
+  lostAgain: parse([
+    "That's {times} tonight.", '{Times} now. {Times}.', 'Same thing as before. Unreal.', 'This is becoming a pattern.', 'Déjà vu. Expensive déjà vu.',
+    'I lose a big one every time I sit in this chair. {Times} now.',
+    'loud|{Times} tonight! Are you kidding me?', 'terse|Again.', 'terse|{Times}.',
+    'grump|{Times} tonight. {Times}!', 'grump|Of course. {Times}.', 'nerd|{Times} tonight. That’s a trend, not variance.', 'green|Is this normal? {Times} now?',
+  ]),
+  youAgain: parse([
+    'You again?', "That's {times} you've gotten me tonight.", "Okay, that's {n} off me. I'm watching you.", "I'm going to remember that. {Times} now.",
+    'Why is it always you?', 'You have my number tonight.', 'Stop picking on me. {Times}!', 'Fine. {Times}. Next one is mine.',
+    'loud|{Times} tonight! Get out of my head!', 'terse|You again.', 'terse|{Times}.',
+    'grump|{Times}. You. Again.', 'grump|Of course it’s you.', 'nerd|{Times} against you tonight. Adjusting.', 'green|How do you keep doing that?',
+  ]),
+  ownYou: parse([
+    "That's {times} tonight, friend.", "I've got your number tonight.", 'Keep sending them my way.', 'Same result as last time.',
+    'You keep walking into it. {Times} now.', 'We should do this every week. Oh wait.', 'Thanks again. {Times}!',
+    'loud|{Times}! You’re my favorite customer!', 'terse|{Times}.', 'terse|Again. Thanks.',
+    'grump|At least I win against somebody.', 'nerd|{Times} now. You keep calling in the same spot.', 'green|I beat you again? I think I’m getting good!',
+  ]),
+};

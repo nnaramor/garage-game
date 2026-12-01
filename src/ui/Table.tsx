@@ -25,7 +25,7 @@ export function Table() {
   const cp = useCheckpoint(game, hand, heroTurn, tick);
   const banter = useBanter(game, hand, tick, settings.banter);
   const [chatOpen, setChatOpen] = useState(false);
-  const fb = useInstantFeedback(game, hand, heroTurn, settings.instantFeedback && !!game && game.mode !== 'blind');
+  const fb = useInstantFeedback(game, hand, heroTurn, settings.instantFeedback && !!game && game.mode !== 'blind', settings.haptics);
 
   // Drive the bots (they wait while a checkpoint is open).
   useEffect(() => {

@@ -44,6 +44,8 @@ export interface HandRecord {
   heroIdx: number;
   /** Each bot's state when the hand was dealt. */
   botStates: Record<string, string>;
+  /** Instant-feedback verdicts on your actions, with the alternatives judged (for the bad-spots drill). */
+  feedback?: import('../coach/instant').StoredFeedback[];
 }
 
 export const ENGINE_VERSION = 1;

@@ -73,3 +73,34 @@ test('the leak report opens from progress', async ({ page }) => {
   await expect(page.getByText('HOW THE TABLE SEES YOU')).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test('instant feedback shows a verdict as you act, and bad spots can be replayed', async ({ page }) => {
+  const errors = watch(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Drills' }).click();
+  await page.getByRole('button', { name: /^Replay your bad spots/ }).click();
+  await expect(page.getByText(/Nothing to replay yet/)).toBeVisible();
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Start a session' }).click();
+  await page.getByRole('button', { name: /^AL\s*Alex/ }).click();
+  await page.getByRole('button', { name: /^JO\s*Jordan/ }).click();
+  await page.getByRole('button', { name: /^Open/ }).click();
+  await page.getByRole('button', { name: 'Take a seat' }).click();
+  // Fold every hand until a verdict shows up.
+  const verdict = page.locator('button[role=status]');
+  for (let i = 0; i < 300 && !(await verdict.count()); i++) {
+    const next = page.getByRole('button', { name: 'Next hand' });
+    if (await next.count()) await next.click({ timeout: 1000 }).catch(() => {});
+    else {
+      const fold = page.getByRole('button', { name: 'Fold', exact: true });
+      if (await fold.count()) await fold.click({ timeout: 1000 }).catch(() => {});
+      else {
+        const check = page.getByRole('button', { name: 'Check', exact: true });
+        if (await check.count()) await check.click({ timeout: 1000 }).catch(() => {});
+      }
+    }
+    await page.waitForTimeout(100);
+  }
+  await expect(verdict.first()).toBeVisible();
+  expect(errors).toEqual([]);
+});

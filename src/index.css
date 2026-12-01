@@ -205,19 +205,19 @@ input[type=range].slider::-moz-range-thumb { height: 24px; width: 24px; border-r
 .gbtn-primary:disabled { background: var(--color-raised-2); color: var(--color-faint); border-bottom-color: #0d1010; box-shadow: none; opacity: 1; }
 
 /* Checkboxes as little toggle switches, like a shop light. */
-input[type=checkbox] {
+input[type=checkbox]:not([switch]) {
   -webkit-appearance: none; appearance: none;
   flex-shrink: 0; width: 44px !important; height: 26px !important; border-radius: 99px;
   background: var(--color-raised-3); border: 1px solid var(--color-line-strong);
   position: relative; transition: background-color .18s, border-color .18s;
 }
-input[type=checkbox]::after {
+input[type=checkbox]:not([switch])::after {
   content: ""; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%;
   background: var(--color-ink-soft); box-shadow: 0 1px 3px rgba(0, 0, 0, .5); transition: transform .18s cubic-bezier(.3, .7, .4, 1.2), background-color .18s;
 }
-input[type=checkbox]:checked { background: var(--color-gold); border-color: #a8811a; }
-input[type=checkbox]:checked::after { transform: translateX(18px); background: #fff; }
-input[type=checkbox]:disabled { opacity: .4; }
+input[type=checkbox]:not([switch]):checked { background: var(--color-gold); border-color: #a8811a; }
+input[type=checkbox]:not([switch]):checked::after { transform: translateX(18px); background: #fff; }
+input[type=checkbox]:not([switch]):disabled { opacity: .4; }
 
 select { background-image: none; }
 input, select, textarea { font-size: 16px; } /* iOS zooms in on anything smaller */

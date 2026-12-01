@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Action, Hand } from '../../engine/hand';
 import type { GameController } from '../../game/controller';
-import { judgeAction, logFeedback, prepareSpot, spotKey, type Feedback, type Spot } from '../../coach/instant';
+import { judgeAction, logFeedback, prepareSpot, spotKey, storedFeedback, type Feedback, type Spot } from '../../coach/instant';
+import { buzz } from '../haptics';
 
 const TONE = {
   good: { box: 'border-win-line bg-win-tint/95 text-win', mark: '✓' },
@@ -13,11 +14,14 @@ const TONE = {
  * Instant feedback: works out the spot while you think (so acting stays instant), judges your action as you
  * make it, and shows the verdict for a few seconds.
  */
-export function useInstantFeedback(game: GameController | null, hand: Hand | null, heroTurn: boolean, on: boolean) {
+export function useInstantFeedback(game: GameController | null, hand: Hand | null, heroTurn: boolean, on: boolean, haptics = false) {
   const [shown, setShown] = useState<(Feedback & { id: number }) | null>(null);
   const spot = useRef<Spot | null>(null);
   const timer = useRef<number | undefined>(undefined);
   const nextId = useRef(1);
+
+  // A tick when the action comes to you (any mode).
+  useEffect(() => { if (haptics && heroTurn) buzz('turn'); }, [haptics, heroTurn, hand?.events.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!on || !game || !hand || !heroTurn || hand.street === 'preflop') return;
@@ -35,9 +39,13 @@ export function useInstantFeedback(game: GameController | null, hand: Hand | nul
   const before = (a: Action) => {
     if (!on || !game || !hand) return;
     let f: Feedback | null = null;
-    try { f = judgeAction(game, a, spot.current ?? undefined); } catch { f = null; }
+    try {
+      const s = spot.current ?? undefined;
+      f = judgeAction(game, a, s);
+      if (f) logFeedback(hand, storedFeedback(game, a, f, s));
+    } catch { f = null; }
     if (!f) return;
-    logFeedback(hand, f);
+    if (haptics && f.tone === 'bad') buzz('bad');
     setShown({ ...f, id: nextId.current++ });
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => setShown(null), f.tone === 'bad' ? 5200 : 3600);

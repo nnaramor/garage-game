@@ -8,6 +8,7 @@ export function Menu({ speed, fourColor, onSpeed, onFourColor, onClose, onHome, 
   const freq = useApp((st) => st.settings.checkpointFreq);
   const banterOn = useApp((st) => st.settings.banter);
   const instant = useApp((st) => st.settings.instantFeedback);
+  const haptics = useApp((st) => st.settings.haptics);
   const setSettings = useApp((st) => st.setSettings);
   return (
     <div className="fade-in fixed inset-0 z-30 flex items-end bg-black/60" onClick={onClose}>
@@ -35,6 +36,13 @@ export function Menu({ speed, fourColor, onSpeed, onFourColor, onClose, onHome, 
             <span className="block text-xs text-muted">Good fold, right call, bet too small… right as you act. Read-check and Open modes.</span>
           </span>
           <input type="checkbox" checked={instant} onChange={(e) => void setSettings({ instantFeedback: e.target.checked })} />
+        </label>
+        <label className="flex min-h-12 items-center justify-between gap-3 rounded-xl border border-line bg-raised px-3 py-2">
+          <span>
+            <span className="block">Buzz on your turn and on mistakes</span>
+            <span className="block text-xs text-muted">On iPhone (iOS 18 or later) the mistake buzz works; the turn buzz may not.</span>
+          </span>
+          <input type="checkbox" checked={haptics} onChange={(e) => void setSettings({ haptics: e.target.checked })} />
         </label>
         <label className="flex min-h-12 items-center justify-between rounded-xl border border-line bg-raised px-3">
           <span>Deal the next hand automatically</span>

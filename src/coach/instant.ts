@@ -1,4 +1,5 @@
 import type { Action, Hand } from '../engine/hand';
+import type { Card } from '../engine/cards';
 import { classOf, classLabel } from '../equity/combos';
 import { percentiles } from '../bots/preflopOrder';
 import { POSITION_NAMES, SOLID_OPEN } from '../bots/positions';
@@ -156,8 +157,81 @@ function judgePostflop(game: GameController, h: Hand, a: Action, t: CheckpointTr
 }
 
 /** Each hand's verdicts, in order, for the end-of-hand summary. */
-export const feedbackLog = new WeakMap<Hand, Feedback[]>();
-export function logFeedback(h: Hand, f: Feedback) {
+export const feedbackLog = new WeakMap<Hand, StoredFeedback[]>();
+export function logFeedback(h: Hand, f: StoredFeedback) {
   feedbackLog.set(h, [...(feedbackLog.get(h) ?? []), f]);
 }
+
+/** One choice in a replayed spot, already judged. */
+export interface SpotOption { label: string; action: Action; tone: FeedbackTone; verdict: string; detail: string }
+
+/** A verdict saved with the hand, plus what each other choice would have earned, for the bad-spots drill. */
+export interface StoredFeedback extends Feedback {
+  hero: Card[];
+  board: Card[];
+  position: string;
+  pot: number;
+  toCall: number;
+  /** "On the turn. Sam bet $12; the pot is $36." */
+  situation: string;
+  /** What you did ("Call $12"). */
+  chosen: string;
+  options: SpotOption[];
+}
+
+const actLabel = (a: Action, isBet: boolean, toCall: number) =>
+  a.type === 'fold' ? 'Fold' : a.type === 'check' ? 'Check' : a.type === 'call' ? `Call $${toCall}` : `${isBet ? 'Bet' : 'Raise to'} $${a.to}`;
+
+/** The choices you had, at standard sizes: bets of two-thirds of the pot, raises to three times the bet. */
+export function candidateActions(h: Hand): Action[] {
+  const L = h.legal();
+  const out: Action[] = L.canCheck ? [{ type: 'check' }] : [{ type: 'fold' }, { type: 'call' }];
+  if (L.canRaise) {
+    const bb = h.cfg.bb;
+    const to = h.currentBet === 0 ? Math.round((h.pot * 2) / 3) : h.street === 'preflop' && h.currentBet === bb ? 4 * bb : 3 * h.currentBet;
+    out.push({ type: 'raise', to: Math.max(L.minRaiseTo, Math.min(L.maxRaiseTo, to)) });
+  }
+  return out;
+}
+
+/** Where you were: the street, the price and who made it. */
+export function describeSituation(game: GameController, h: Hand): string {
+  const pos = game.labels[game.heroIdx];
+  const where = h.street === 'preflop' ? `Before the flop, ${(POSITION_NAMES[pos] ?? pos).toLowerCase()}` : `On the ${h.street}`;
+  const raises = h.events.filter((e) => e.kind === 'action' && e.street === h.street && e.action.type === 'raise');
+  const last = raises[raises.length - 1];
+  if (last && last.kind === 'action' && last.action.type === 'raise') {
+    const who = game.nameOf(h.players[last.player].playerId);
+    const verb = h.street === 'preflop' || raises.length > 1 ? 'raised to' : 'bet';
+    return `${where}. ${who} ${verb} $${last.action.to}; the pot is $${h.pot}.`;
+  }
+  return h.street === 'preflop' ? `${where}. Nobody has raised; the pot is $${h.pot}.` : `${where}. Checked to you; the pot is $${h.pot}.`;
+}
+
+/** Judges what you did and every standard alternative, for saving with the hand. Call before acting. */
+export function storedFeedback(game: GameController, chosen: Action, f: Feedback, spot?: Spot): StoredFeedback {
+  const h = game.hand!;
+  const L = h.legal();
+  const isBet = h.currentBet === 0;
+  const s = h.street === 'preflop' ? undefined : spot && spot.key === spotKey(game) ? spot : prepareSpot(game);
+  const options: SpotOption[] = [];
+  for (const a of candidateActions(h)) {
+    const v = judgeAction(game, a, s);
+    if (v) options.push({ label: actLabel(a, isBet, L.callAmount), action: a, tone: v.tone, verdict: v.label, detail: v.detail });
+  }
+  return {
+    ...f,
+    hero: [...h.players[game.heroIdx].hole],
+    board: [...h.board],
+    position: game.labels[game.heroIdx],
+    pot: h.pot,
+    toCall: L.canCheck ? 0 : L.callAmount,
+    situation: describeSituation(game, h),
+    chosen: actLabel(chosen, isBet, L.callAmount),
+    options,
+  };
+}
+
+/** Spots worth replaying: ones you got wrong where a good choice existed. */
+export const isBadSpot = (f: StoredFeedback) => f.tone === 'bad' && f.options.some((o) => o.tone === 'good');
 

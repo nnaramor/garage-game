@@ -5,7 +5,7 @@ import { makeRng } from '../engine/rng';
 import { HERO, type GameController } from '../game/controller';
 import type { BanterEvent, BanterLine, Bucket, Profile } from '../profiles/types';
 import { HERO_BOUNTY, HERO_LINES, LEAK, MISUSES, PILE_ON, type Misuse, type QuickChat } from './lines';
-import { BOARD, STOCK, type Tone } from './stock';
+import { BOARD, MEMORY, STOCK, type MemoryKind, type Tone } from './stock';
 import { rankOf, suitOf, type Card } from '../engine/cards';
 
 /** Did you just win a 7-2 bounty, pay one, or neither? Looks at the hand just finished, else the one before. */
@@ -47,6 +47,46 @@ export class BanterEngine {
 
   /** Lines said recently, oldest first: nobody repeats one of these while there's anything else to say. */
   private recent: string[] = [];
+
+  /** What each player remembers about tonight, for "that's twice tonight". */
+  readonly memory = new Map<string, Memory>();
+
+  private mem(id: string): Memory {
+    let m = this.memory.get(id);
+    if (!m) { m = { won: 0, lostBig: 0, lostToYou: 0, beatYou: 0 }; this.memory.set(id, m); }
+    return m;
+  }
+
+  /**
+   * Updates tonight's tallies from a finished hand and, when something has now happened more than once,
+   * picks someone to say so. At most one memory line per hand.
+   */
+  remember(game: GameController, h: Hand): Said[] {
+    const r = h.result!;
+    const bb = h.cfg.bb;
+    const hi = game.heroIdx;
+    const heroNet = hi >= 0 ? r.net[hi] : 0;
+    const said: { id: string; kind: MemoryKind; n: number }[] = [];
+    h.players.forEach((p, i) => {
+      if (p.playerId === HERO || !game.profiles.has(p.playerId)) return;
+      const m = this.mem(p.playerId);
+      const net = r.net[i];
+      if (net >= 6 * bb) { m.won++; if (m.won >= 2) said.push({ id: p.playerId, kind: 'wonAgain', n: m.won }); }
+      if (net <= -20 * bb) { m.lostBig++; if (m.lostBig >= 2) said.push({ id: p.playerId, kind: 'lostAgain', n: m.lostBig }); }
+      if (heroNet >= 4 * bb && net <= -4 * bb) { m.lostToYou++; if (m.lostToYou >= 2) said.push({ id: p.playerId, kind: 'youAgain', n: m.lostToYou }); }
+      if (heroNet <= -4 * bb && net >= 4 * bb) { m.beatYou++; if (m.beatYou >= 2) said.push({ id: p.playerId, kind: 'ownYou', n: m.beatYou }); }
+    });
+    // Rarer things are more worth saying: the second time is the funniest, then every so often.
+    const worth = said.filter((x) => x.n === 2 || x.n % 3 === 0 || this.rand() < 0.15);
+    const pick = this.pickWeighted(worth.map((x) => `${x.id}|${x.kind}|${x.n}`), (k) => (k.includes('youAgain') || k.includes('ownYou') ? 0.6 : 0.4) * this.talk(game, k.split('|')[0]));
+    if (!pick) return [];
+    const [id, kind, n] = pick.split('|');
+    const p = game.profiles.get(id)!;
+    const tones = this.tones(p, this.stateOf(game, id));
+    const terse = tones.has('terse');
+    const lines = MEMORY[kind as MemoryKind].filter((l) => (l.tone ? tones.has(l.tone) : !terse || l.text.length <= 30)).map((l) => fillCount(l.text, Number(n)));
+    return this.say(id, this.fresh(lines));
+  }
 
   /** Picks a line, skipping anything said lately, and remembers it. */
   private fresh(xs: string[]): string | null {
@@ -209,6 +249,8 @@ export class BanterEngine {
       const g = this.pickFrom(others);
       if (g !== null) out.push(...this.say(name(g), this.line(game.profiles.get(name(g))!, 'otherSevenDeuce', this.stateOf(game, name(g)))));
     }
+    // What the table remembers from earlier tonight comes first: it beats a generic line.
+    if (!r.bounties.length) out.push(...this.remember(game, h));
     if (!r.bounties.length) {
       // The biggest winner might crow; a big loser might grumble.
       const net = r.net.map((n, i) => ({ n, i })).filter((x) => name(x.i) !== HERO);
@@ -348,6 +390,17 @@ export class BanterEngine {
 function dedupe(xs: Said[]): Said[] {
   const seen = new Set<string>();
   return xs.filter((s) => (seen.has(s.playerId) ? false : (seen.add(s.playerId), true)));
+}
+
+export interface Memory { won: number; lostBig: number; lostToYou: number; beatYou: number }
+
+const WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
+/** Fills {n} "three", {N} "Three", {times} "three times" ("twice" for two), {Times} "Three times". */
+export function fillCount(t: string, n: number): string {
+  const word = WORDS[n] ?? String(n);
+  const times = n === 2 ? 'twice' : `${word} times`;
+  return t.replace(/\{n\}/g, word).replace(/\{N\}/g, cap(word)).replace(/\{times\}/g, times).replace(/\{Times\}/g, cap(times));
 }
 
 /** What a board looks like, for the players watching. */

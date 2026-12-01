@@ -60,3 +60,17 @@ describe('instant feedback', () => {
     expect(f.detail).toMatch(/Station/);
   });
 });
+
+describe('saved spots for the replay drill', () => {
+  it('judges every standard choice, so a different answer can be graded later', async () => {
+    const { storedFeedback, isBadSpot } = await import('../src/coach/instant');
+    const g = spot('AhKh', 'QhJhTh', 'flop', solid, 6);
+    const fold = { type: 'fold' } as const;
+    const f = storedFeedback(g, fold, judgeAction(g, fold)!);
+    expect(f.chosen).toBe('Fold');
+    expect(f.options.map((o) => o.action.type)).toEqual(['fold', 'call', 'raise']);
+    expect(f.options.find((o) => o.action.type === 'call')!.tone).toBe('good');
+    expect(f.situation).toMatch(/bet \$6/);
+    expect(isBadSpot(f)).toBe(true);
+  });
+});

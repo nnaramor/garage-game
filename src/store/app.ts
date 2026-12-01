@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { feedbackLog } from '../coach/instant';
 import { db } from '../db/db';
 import { initStorage, daysSinceBackup } from '../db/backup';
 import type { SessionRecord } from '../db/records';
@@ -26,6 +27,8 @@ export interface Settings {
   banter: boolean;
   /** A one-line verdict right after each of your actions (Read-check and Open modes). */
   instantFeedback: boolean;
+  /** A short buzz when it's your turn and when you make a mistake. */
+  haptics: boolean;
   /** Your own read of your game, filled in once, to compare with what the app measures. */
   heroSelf: Record<string, number> | null;
 }
@@ -41,6 +44,7 @@ export const DEFAULT_SETTINGS: Settings = {
   checkpointFreq: 'random',
   banter: true,
   instantFeedback: true,
+  haptics: true,
   heroSelf: null,
 };
 
@@ -164,7 +168,9 @@ export const useApp = create<AppState>((set, get) => ({
   async saveHand() {
     const game = get().game;
     if (!game?.hand?.done) return;
+    const fb = feedbackLog.get(game.hand);
     const rec = game.finishHand();
+    if (fb?.length) rec.feedback = fb;
     game.startHand();
     set({ tick: get().tick + 1 });
     await db.hands.put(rec);
