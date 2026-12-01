@@ -3,10 +3,10 @@ import { chipStacks, type Denom } from './chipMath';
 
 /** Face color, edge-spot color, and the darker rim. */
 const COLORS: Record<Denom, [string, string, string]> = {
-  1: ['#f1ede2', '#4b9cd3', '#b9b3a3'],
+  1: ['#f1eee6', '#8a9a93', '#b9b5aa'],
   5: ['#c8312f', '#f6efe0', '#7d1d1b'],
   25: ['#2f7d3c', '#f6efe0', '#1b4c24'],
-  100: ['#22262a', '#f2c12e', '#08090a'],
+  100: ['#22262a', '#e4d9c3', '#08090a'],
   500: ['#7a405c', '#f6efe0', '#4a2337'],
 };
 
@@ -42,20 +42,6 @@ export function ChipPile({ amount, size = 'md', maxStacks = 4, className = '', s
         <span key={x.denom} className="relative inline-block" style={{ width: s.w, height: s.h + (x.shown - 1) * s.step, marginBottom: k % 2 ? 1 : 0 }}>
           {Array.from({ length: x.shown }, (_, i) => <Chip key={i} d={x.denom} size={size} top={i * s.step} />)}
         </span>
-      ))}
-    </span>
-  );
-}
-
-/** A tiny three-chip icon in the color of the biggest chip a player holds, for nameplates. */
-export function StackDot({ amount }: { amount: number }) {
-  const top = chipStacks(amount, 1)[0];
-  if (!top) return null;
-  const [face, spot, rim] = COLORS[top.denom];
-  return (
-    <span aria-hidden="true" className="relative mr-1 inline-block h-[9px] w-[10px] align-[-1px]">
-      {[0, 1, 2].map((i) => (
-        <span key={i} className="absolute left-0 h-[4px] w-[10px] rounded-[50%]" style={{ bottom: i * 2.4, background: `repeating-linear-gradient(90deg, ${face} 0 2px, ${spot} 2px 3px)`, boxShadow: `inset 0 -1px 0 ${rim}` }} />
       ))}
     </span>
   );

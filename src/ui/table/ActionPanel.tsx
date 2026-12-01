@@ -113,8 +113,7 @@ export function ActionPanel({ game, hand, heroTurn, ff, setFf, onNext, bump, bef
   }
 
   return (
-    <section className="relative flex h-[calc(268px+max(16px,env(safe-area-inset-bottom)))] shrink-0 flex-col gap-3 [@media(max-height:700px)]:h-[calc(232px+max(12px,env(safe-area-inset-bottom)))] [@media(max-height:700px)]:gap-2 [@media(max-height:700px)]:pt-3 bg-panel px-4 pb-[max(16px,env(safe-area-inset-bottom))] pt-4 shadow-[0_-8px_24px_rgba(0,0,0,.35)]">
-      <div aria-hidden="true" className="hazard absolute inset-x-0 top-0 h-[5px] opacity-80" />
+    <section className="relative flex h-[calc(268px+max(16px,env(safe-area-inset-bottom)))] shrink-0 flex-col gap-3 [@media(max-height:700px)]:h-[calc(232px+max(12px,env(safe-area-inset-bottom)))] [@media(max-height:700px)]:gap-2 [@media(max-height:700px)]:pt-3 border-t border-line-soft bg-panel px-4 pb-[max(16px,env(safe-area-inset-bottom))] pt-3">
       {body}
     </section>
   );

@@ -1,7 +1,7 @@
 import { HERO, type GameController } from '../../game/controller';
 import type { Hand } from '../../engine/hand';
 import { CardBack, CardFace, PosChip } from '../bits';
-import { ChipPile, StackDot } from './Chips';
+import { ChipPile } from './Chips';
 import { betSpot, pct } from './geometry';
 import { lastActionLabel, wonAmount } from './handView';
 
@@ -33,7 +33,7 @@ export function Seat({ game, hand, idx, seatId, stack, xy, slot, shown, equity, 
   const badgeAt = xy[1] < 120 ? '-bottom-5' : '-top-5';
   const money = (
     <div className="tabular truncate font-display text-[11px] leading-[14px] text-muted">
-      <StackDot amount={stack} />${stack}{equity !== null && !folded ? ` · ${Math.round(equity * 100)}%` : ''}
+      ${stack}{equity !== null && !folded ? ` · ${Math.round(equity * 100)}%` : ''}
     </div>
   );
 

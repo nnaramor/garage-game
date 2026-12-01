@@ -32,33 +32,12 @@ export function TableArea({ game, hand, tick, bubbles, onHeroTap }: { game: Game
   return (
     <div ref={scale.ref} className="relative min-h-0 w-full flex-1 overflow-hidden">
       <div className="absolute left-1/2 top-0 h-[520px] w-[390px] origin-top" style={{ transform: `translateX(-50%) scale(${scale.k})` }}>
-        {/* The table: plywood rail, moss felt, cup holders, a stamp in the middle. */}
         <div
-          className="absolute rounded-[50%] p-[11px] shadow-[0_18px_40px_-10px_rgba(0,0,0,.8),0_0_0_1px_rgba(0,0,0,.6)]"
-          style={{
-            left: '5%', right: '5%', top: '7%', bottom: '9%',
-            background: 'repeating-linear-gradient(97deg, rgba(0,0,0,.0) 0 7px, rgba(0,0,0,.09) 7px 9px, rgba(255,230,190,.05) 9px 13px), linear-gradient(180deg,#7a5432,#5d3e24 60%,#4a311c)',
-          }}
-        >
-          <div
-            className="relative h-full w-full overflow-hidden rounded-[50%] shadow-[inset_0_0_0_2px_rgba(0,0,0,.35),inset_0_0_34px_rgba(0,0,0,.5)]"
-            style={{ background: 'radial-gradient(ellipse at 50% 42%,#4f8340 0%,#3d6b30 55%,#2e5225 100%)' }}
-          >
-            {/* Felt nap */}
-            <div className="absolute inset-0 opacity-[.18]" style={{ backgroundImage: 'radial-gradient(rgba(0,0,0,.5) .6px, transparent 1px)', backgroundSize: '4px 5px' }} />
-            {/* Betting line */}
-            <div className="absolute rounded-[50%] border border-dashed border-[#e8dda4]/15" style={{ inset: '13% 11%' }} />
-            <div className="absolute inset-x-0 text-center font-marker text-[15px] tracking-wide text-black/20" style={{ top: '62%' }}>
-              GARAGE GAME · CARY, NC
-            </div>
-          </div>
-        </div>
-        {/* Cup holders on the rail, either side of your seat */}
-        {[[128, 458], [262, 458]].map(([x, y]) => (
-          <span key={`${x}${y}`} aria-hidden="true" className="absolute h-[22px] w-[22px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#1a120a] shadow-[inset_0_2px_3px_rgba(0,0,0,.8),0_0_0_2px_#6b4a2b]" style={pct([x, y])} />
-        ))}
+          className="absolute rounded-[50%] border-[10px] border-[#3b2b1e] shadow-[inset_0_0_30px_rgba(0,0,0,.45),0_12px_30px_-12px_rgba(0,0,0,.7)]"
+          style={{ left: '6%', right: '6%', top: '8%', bottom: '10%', background: 'radial-gradient(ellipse at center,#22684a 0%,#1d5a40 60%,#143f2d 100%)' }}
+        />
 
-        <div className="tabular absolute left-0 right-0 text-center font-display text-sm font-semibold text-paper-warm drop-shadow" style={{ top: `${(194 / 520) * 100}%` }}>
+        <div className="tabular absolute left-0 right-0 text-center font-display text-sm font-semibold text-paper-warm" style={{ top: `${(194 / 520) * 100}%` }}>
           Pot ${potTotal}
         </div>
         <div className="absolute left-1/2 flex -translate-x-1/2 gap-1.5" style={{ top: `${(222 / 520) * 100}%` }}>

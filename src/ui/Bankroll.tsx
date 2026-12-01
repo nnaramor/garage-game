@@ -12,7 +12,7 @@ export function BankCard() {
   return (
     <section className="rounded-xl border border-line bg-surface p-4">
       <div className="flex items-baseline justify-between">
-        <span className="tape">LIFETIME</span>
+        <span className="kicker">LIFETIME</span>
         <span className={`font-display text-2xl font-bold ${tone}`}>{b.lifetime > 0 ? '+' : ''}{dollars(b.lifetime)}</span>
       </div>
       <div className="mt-2 grid grid-cols-3 gap-2 text-center">

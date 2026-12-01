@@ -70,7 +70,7 @@ export function Screen({ title, back, children, kicker }: { title: string; back?
           </button>
         )}
         <div className="min-w-0 flex-1">
-          {kicker && <p className="tape mb-1.5 max-w-full truncate">{kicker}</p>}
+          {kicker && <p className="kicker truncate">{kicker}</p>}
           <h1 className="break-words font-display text-2xl font-bold leading-tight">{title}</h1>
         </div>
       </header>

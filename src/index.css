@@ -1,82 +1,69 @@
 @import "tailwindcss";
 
 /*
- * Garage palette: a two-car garage in a Cary cul-de-sac on a Friday night. Sealed concrete floor,
- * pegboard, a plywood-railed table on moss felt, tape-measure yellow, Carolina blue, rust-orange tools.
+ * Palette: built around the felt. Deep green-charcoal surfaces, a warm cream accent (primary actions,
+ * selection, labels), and muted companions for the action colors so nothing shouts.
  */
 @theme {
-  --color-ground: #121616;
-  --color-surface: #1a1f1f;
-  --color-panel: #161a1a;
-  --color-raised: #222828;
-  --color-raised-2: #2a3131;
-  --color-raised-3: #333b3b;
-  --color-line: #343c3c;
-  --color-line-soft: #232a2a;
-  --color-line-strong: #4f5959;
-  --color-ink: #f2efe6;
-  --color-ink-soft: #d8d4c7;
-  --color-muted: #aaaca2;
-  --color-faint: #8e928a;
-  --color-faint-2: #6f746e;
-  --color-plate: #0c0f0f;
-  --color-avatar: #2b3333;
+  --color-ground: #0d1210;
+  --color-surface: #141b18;
+  --color-panel: #111714;
+  --color-raised: #1a2320;
+  --color-raised-2: #212b27;
+  --color-raised-3: #2a3530;
+  --color-line: #2a3631;
+  --color-line-soft: #1d2622;
+  --color-line-strong: #43534c;
+  --color-ink: #eef2ee;
+  --color-ink-soft: #cdd6d0;
+  --color-muted: #a3b1a9;
+  --color-faint: #86958d;
+  --color-faint-2: #66766e;
+  --color-plate: #0a0e0c;
+  --color-avatar: #23302a;
 
-  --color-gold: #f2c12e;
-  --color-gold-soft: #f6d46c;
-  --color-gold-ink: #ede1b9;
-  --color-gold-tint: #2c2614;
-  --color-gold-tint-2: #3b331a;
-  --color-gold-line: #6f5e26;
-  --color-on-gold: #1e1606;
+  /* The accent: warm cream. (Token names kept from the old gold so every screen picks it up.) */
+  --color-gold: #e4d9c3;
+  --color-gold-soft: #ece4d3;
+  --color-gold-ink: #e4ddcf;
+  --color-gold-tint: #222a25;
+  --color-gold-tint-2: #2a332d;
+  --color-gold-line: #5b5f55;
+  --color-on-gold: #15201b;
 
-  --color-call: #4b9cd3;
-  --color-call-deep: #2f74a6;
-  --color-on-call: #08213a;
-  --color-raise: #e2672f;
-  --color-raise-deep: #a8441a;
-  --color-raise-soft: #f4a072;
-  --color-raise-tint: #2f1b10;
-  --color-on-raise: #1f0c03;
-  --color-fold: #2e3434;
+  --color-call: #3f78bd;
+  --color-call-deep: #335f95;
+  --color-on-call: #ffffff;
+  --color-raise: #c9714b;
+  --color-raise-deep: #a65a39;
+  --color-raise-soft: #e3a283;
+  --color-raise-tint: #2a1f19;
+  --color-on-raise: #ffffff;
+  --color-fold: #26302c;
 
-  --color-win: #a8da72;
-  --color-win-line: #4d6c2e;
-  --color-win-tint: #1a2713;
-  --color-loss: #f2947f;
-  --color-loss-line: #7b4134;
-  --color-loss-tint: #2e1914;
+  --color-win: #8fd4a9;
+  --color-win-line: #2e5c43;
+  --color-win-tint: #14251c;
+  --color-loss: #eea090;
+  --color-loss-line: #6e3c34;
+  --color-loss-tint: #2a1816;
 
-  --color-felt: #3d6b30;
-  --color-paper: #fbf8ef;
-  --color-paper-warm: #f2e7c6;
-  --color-card-ink: #171a1a;
-  --color-tape: #e8dda4;
-  --color-brick: #8b4b33;
+  --color-felt: #1d5a40;
+  --color-paper: #fbfaf6;
+  --color-paper-warm: #efe8d6;
+  --color-card-ink: #161a18;
 
   --font-sans: Inter, system-ui, sans-serif;
   --font-display: "Space Grotesk", Inter, system-ui, sans-serif;
-  --font-marker: "Permanent Marker", "Space Grotesk", cursive;
 }
 
 /* ---------- Base: no rubber-band, no grey tap flash, no double-tap zoom ---------- */
 html, body {
-  background-color: var(--color-ground);
+  background: var(--color-ground);
   color: var(--color-ink);
   overscroll-behavior: none;
   -webkit-text-size-adjust: 100%;
   -webkit-tap-highlight-color: transparent;
-}
-body {
-  /* Sealed concrete with epoxy fleck: three offset dot layers on prime-ish grids so it never visibly repeats. */
-  background-image:
-    radial-gradient(circle at 30% 40%, rgba(242, 193, 46, .07) 0 .7px, transparent 1.2px),
-    radial-gradient(circle at 70% 20%, rgba(75, 156, 211, .07) 0 .7px, transparent 1.2px),
-    radial-gradient(circle at 50% 50%, rgba(255, 255, 255, .035) 0 .8px, transparent 1.3px),
-    radial-gradient(ellipse at 50% -10%, rgba(255, 244, 214, .06), transparent 60%);
-  background-size: 23px 29px, 31px 19px, 13px 17px, 100% 100%;
-  background-attachment: fixed;
-  min-height: 100dvh;
 }
 button, a, label, select, input[type=checkbox], input[type=range] { touch-action: manipulation; }
 button { -webkit-user-select: none; user-select: none; cursor: pointer; }
@@ -85,104 +72,79 @@ button:disabled { cursor: default; }
 img, svg { -webkit-user-drag: none; }
 .no-select { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .tabular { font-variant-numeric: tabular-nums; }
+input, select, textarea { font-size: 16px; } /* iOS zooms in on anything smaller */
 
-/* ---------- Buttons: chunky like a shop-vac switch, they actually press down ---------- */
-.gbtn {
-  position: relative;
-  border-bottom-width: 3px;
-  border-bottom-style: solid;
-  transition: transform .08s ease-out, border-bottom-width .08s ease-out, filter .15s, background-color .15s;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14);
-}
-.gbtn:not(:disabled):active { transform: translateY(2px); border-bottom-width: 1px; filter: brightness(.96); }
-.gbtn-primary {
-  background: linear-gradient(#f5ca42, var(--color-gold));
-  color: var(--color-on-gold);
-  border-bottom-color: #a8811a;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 6px 18px -8px rgba(242, 193, 46, .5);
-}
-.gbtn-ghost { background: var(--color-raised); color: var(--color-ink); border: 1px solid var(--color-line); border-bottom: 3px solid #0d1010; }
-.gbtn-call { background: linear-gradient(#5aa8dc, var(--color-call)); color: var(--color-on-call); border-bottom-color: var(--color-call-deep); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35); }
-.gbtn-raise { background: linear-gradient(#ea7840, var(--color-raise)); color: var(--color-on-raise); border-bottom-color: var(--color-raise-deep); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3); }
-.gbtn-fold { background: var(--color-fold); color: var(--color-ink-soft); border: 1px solid #3a4141; border-bottom: 3px solid #121515; }
+/* Small uppercase label over a heading. */
+.kicker { font-family: var(--font-display); font-size: 12px; letter-spacing: .1em; color: var(--color-gold); }
+
+/* ---------- Buttons: flat, with a gentle press ---------- */
+.gbtn { transition: transform .08s ease-out, filter .15s, background-color .15s; }
+.gbtn:not(:disabled):active { transform: scale(.98); filter: brightness(.95); }
+.gbtn-primary { background: var(--color-gold); color: var(--color-on-gold); }
+.gbtn-ghost { background: var(--color-raised); color: var(--color-ink); border: 1px solid var(--color-line); }
+.gbtn-call { background: var(--color-call); color: var(--color-on-call); }
+.gbtn-raise { background: var(--color-raise); color: var(--color-on-raise); }
+.gbtn-fold { background: var(--color-fold); color: var(--color-ink); }
+/* A disabled primary button stays solid (it's often sticky over a list). */
+.gbtn-primary:disabled { background: var(--color-raised-2); color: var(--color-faint); opacity: 1; }
 
 /* Small segmented pickers (speed, sizes, modes). */
-.seg { border: 1px solid var(--color-line); background: var(--color-raised); border-bottom: 2px solid #0d1010; transition: transform .08s, background-color .15s, border-color .15s, color .15s; }
-.seg:active { transform: translateY(1px); }
-.seg[aria-pressed=true], .seg.on { border-color: var(--color-gold); background: var(--color-gold-tint); color: var(--color-gold); border-bottom-color: #8a6d18; }
+.seg { border: 1px solid var(--color-line); background: var(--color-raised); transition: transform .08s, background-color .15s, border-color .15s, color .15s; }
+.seg:active { transform: scale(.98); }
+.seg[aria-pressed=true] { border-color: var(--color-gold); background: var(--color-gold-tint); color: var(--color-gold); }
 
-/* ---------- Flourishes ---------- */
-/* Masking tape with a Sharpie label, stuck on a little crooked. */
-.tape {
-  display: inline-block;
-  font-family: var(--font-marker);
-  font-size: 13px;
-  line-height: 1;
-  letter-spacing: .02em;
-  color: #2b2615;
-  background: linear-gradient(180deg, rgba(255, 255, 255, .25), transparent 40%), var(--color-tape);
-  padding: 4px 10px 3px;
-  transform: rotate(-1.6deg);
-  clip-path: polygon(0 8%, 3% 0, 7% 10%, 12% 2%, 18% 9%, 25% 1%, 33% 8%, 41% 0, 50% 7%, 58% 1%, 66% 9%, 74% 2%, 82% 8%, 90% 0, 96% 9%, 100% 3%, 99% 92%, 95% 100%, 88% 91%, 80% 99%, 71% 92%, 62% 100%, 53% 93%, 44% 100%, 36% 91%, 27% 99%, 18% 92%, 10% 100%, 4% 93%, 0 98%);
-  box-shadow: 0 1px 0 rgba(0, 0, 0, .25);
+/* Checkboxes as toggle switches. (The hidden native switch used for haptics is left alone.) */
+input[type=checkbox]:not([switch]) {
+  -webkit-appearance: none; appearance: none;
+  flex-shrink: 0; width: 44px !important; height: 26px !important; border-radius: 99px;
+  background: var(--color-raised-3); border: 1px solid var(--color-line-strong);
+  position: relative; transition: background-color .18s, border-color .18s;
 }
-.tape.alt { transform: rotate(1.2deg); }
-
-/* Hazard stripe, like the edge of a garage step. */
-.hazard { background: repeating-linear-gradient(-35deg, var(--color-gold) 0 7px, #1b1b18 7px 14px); }
-
-/* Pegboard: hardboard holes on a one-inch grid. */
-.pegboard {
-  background-color: #1d2121;
-  background-image: radial-gradient(circle, #0b0d0d 0 2px, rgba(255, 255, 255, .05) 2.6px, transparent 3.2px);
-  background-size: 18px 18px;
-  background-position: 9px 9px;
+input[type=checkbox]:not([switch])::after {
+  content: ""; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%;
+  background: var(--color-ink-soft); box-shadow: 0 1px 3px rgba(0, 0, 0, .45); transition: transform .18s ease-out, background-color .18s;
 }
+input[type=checkbox]:not([switch]):checked { background: var(--color-gold); border-color: var(--color-gold); }
+input[type=checkbox]:not([switch]):checked::after { transform: translateX(18px); background: var(--color-on-gold); }
+input[type=checkbox]:not([switch]):disabled { opacity: .4; }
 
-/* Roll-up door: the panel seams. */
-.garage-door {
-  background-image: repeating-linear-gradient(180deg, transparent 0 12px, rgba(0, 0, 0, .28) 12px 13px, rgba(255, 255, 255, .03) 13px 14px);
-}
+/* Range slider: a thumb you can hit with a thumb. */
+input[type=range].slider { -webkit-appearance: none; appearance: none; background: transparent; }
+input[type=range].slider::-webkit-slider-runnable-track { height: 6px; border-radius: 99px; background: linear-gradient(90deg, var(--color-raise) var(--fill, 0%), var(--color-raised-3) var(--fill, 0%)); }
+input[type=range].slider::-webkit-slider-thumb { -webkit-appearance: none; height: 26px; width: 26px; margin-top: -10px; border-radius: 50%; background: var(--color-paper); box-shadow: 0 1px 4px rgba(0, 0, 0, .5); }
+input[type=range].slider::-moz-range-track { height: 6px; border-radius: 99px; background: var(--color-raised-3); }
+input[type=range].slider::-moz-range-progress { height: 6px; border-radius: 99px; background: var(--color-raise); }
+input[type=range].slider::-moz-range-thumb { height: 24px; width: 24px; border-radius: 50%; background: var(--color-paper); border: 0; }
 
-/* Cards: the plastic sheen of a real deck. */
-.card-face { background: linear-gradient(160deg, #ffffff 0%, var(--color-paper) 55%, #efe9d8 100%); }
-.card-back {
-  background-color: #2f74a6;
-  background-image:
-    radial-gradient(circle at 50% 50%, rgba(255, 255, 255, .9) 0 1.2px, transparent 1.6px),
-    repeating-linear-gradient(45deg, rgba(255, 255, 255, .18) 0 1px, transparent 1px 5px),
-    repeating-linear-gradient(-45deg, rgba(255, 255, 255, .18) 0 1px, transparent 1px 5px);
-  background-size: 7px 7px, auto, auto;
-}
+/* Cards */
+.card-face { background: var(--color-paper); }
+.card-back { background: repeating-linear-gradient(45deg, #7d2b2b 0 4px, #963838 4px 8px); }
 
-/* ---------- Motion ---------- */
-@keyframes bubble-in { from { opacity: 0; transform: translateY(4px) scale(.96); } }
+/* ---------- Motion (kept small) ---------- */
+@keyframes bubble-in { from { opacity: 0; transform: translateY(4px); } }
 .bubble { animation: bubble-in .18s ease-out; }
 .bubble.flip { animation-name: bubble-in-down; }
-@keyframes bubble-in-down { from { opacity: 0; transform: translateY(-4px) scale(.96); } }
+@keyframes bubble-in-down { from { opacity: 0; transform: translateY(-4px); } }
 
-@keyframes deal-in { from { opacity: 0; transform: translateY(-14px) rotate(-6deg) scale(.9); } }
-.deal-in { animation: deal-in .22s cubic-bezier(.2, .8, .3, 1.1) both; }
+@keyframes deal-in { from { opacity: 0; transform: translateY(-8px); } }
+.deal-in { animation: deal-in .2s ease-out both; }
 
-@keyframes pop-in { 0% { opacity: 0; transform: scale(.6); } 70% { transform: scale(1.08); } 100% { opacity: 1; transform: scale(1); } }
-.pop-in { animation: pop-in .25s ease-out both; }
+@keyframes pop-in { from { opacity: 0; transform: scale(.85); } }
+.pop-in { animation: pop-in .16s ease-out both; }
 
-@keyframes sheet-up { from { transform: translateY(24px); opacity: 0; } }
-.sheet-up { animation: sheet-up .2s ease-out both; }
+@keyframes sheet-up { from { transform: translateY(16px); opacity: 0; } }
+.sheet-up { animation: sheet-up .18s ease-out both; }
 
 @keyframes fade-in { from { opacity: 0; } }
 .fade-in { animation: fade-in .2s ease-out both; }
 
 /* A chip pile sliding across the felt: --fx/--fy is where it starts relative to where it lands. */
 @keyframes chip-fly {
-  from { transform: translate(var(--fx), var(--fy)) scale(.95); opacity: 1; }
+  from { transform: translate(var(--fx), var(--fy)); opacity: 1; }
   85% { opacity: 1; }
-  to { transform: translate(0, 0) scale(1); opacity: 0; }
+  to { transform: translate(0, 0); opacity: 0; }
 }
-.chip-fly { animation: chip-fly .5s cubic-bezier(.4, 0, .2, 1) both; }
-
-@keyframes glow { 0%, 100% { box-shadow: 0 0 0 3px rgba(242, 193, 46, .28); } 50% { box-shadow: 0 0 0 5px rgba(242, 193, 46, .12); } }
-.acting-glow { animation: glow 1.4s ease-in-out infinite; }
+.chip-fly { animation: chip-fly .45s cubic-bezier(.4, 0, .2, 1) both; }
 
 @keyframes thinking { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
 .dots > span { animation: thinking 1.2s infinite; }
@@ -193,31 +155,5 @@ img, svg { -webkit-user-drag: none; }
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
 
-/* Range slider: a chunky thumb you can hit with a thumb. */
-input[type=range].slider { -webkit-appearance: none; appearance: none; background: transparent; }
-input[type=range].slider::-webkit-slider-runnable-track { height: 8px; border-radius: 99px; background: linear-gradient(90deg, var(--color-raise) var(--fill, 0%), var(--color-raised-3) var(--fill, 0%)); }
-input[type=range].slider::-webkit-slider-thumb { -webkit-appearance: none; height: 28px; width: 28px; margin-top: -10px; border-radius: 50%; background: radial-gradient(circle, #fff 0 4px, var(--color-raise) 4.5px 9px, #fff 9.5px 10.5px, var(--color-raise) 11px); border: 2px solid var(--color-raise-deep); box-shadow: 0 2px 6px rgba(0, 0, 0, .5); }
-input[type=range].slider::-moz-range-track { height: 8px; border-radius: 99px; background: var(--color-raised-3); }
-input[type=range].slider::-moz-range-progress { height: 8px; border-radius: 99px; background: var(--color-raise); }
-input[type=range].slider::-moz-range-thumb { height: 24px; width: 24px; border-radius: 50%; background: var(--color-raise); border: 3px solid #fff; }
-
-/* A disabled primary button stays solid (it's often sticky over a list). */
-.gbtn-primary:disabled { background: var(--color-raised-2); color: var(--color-faint); border-bottom-color: #0d1010; box-shadow: none; opacity: 1; }
-
-/* Checkboxes as little toggle switches, like a shop light. */
-input[type=checkbox]:not([switch]) {
-  -webkit-appearance: none; appearance: none;
-  flex-shrink: 0; width: 44px !important; height: 26px !important; border-radius: 99px;
-  background: var(--color-raised-3); border: 1px solid var(--color-line-strong);
-  position: relative; transition: background-color .18s, border-color .18s;
-}
-input[type=checkbox]:not([switch])::after {
-  content: ""; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%;
-  background: var(--color-ink-soft); box-shadow: 0 1px 3px rgba(0, 0, 0, .5); transition: transform .18s cubic-bezier(.3, .7, .4, 1.2), background-color .18s;
-}
-input[type=checkbox]:not([switch]):checked { background: var(--color-gold); border-color: #a8811a; }
-input[type=checkbox]:not([switch]):checked::after { transform: translateX(18px); background: #fff; }
-input[type=checkbox]:not([switch]):disabled { opacity: .4; }
-
-select { background-image: none; }
-input, select, textarea { font-size: 16px; } /* iOS zooms in on anything smaller */
+/* Whose turn it is: a quiet ring. */
+.acting-glow { box-shadow: 0 0 0 3px rgba(228, 217, 195, .28); }
