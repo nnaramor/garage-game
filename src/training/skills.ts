@@ -1,4 +1,4 @@
-export const SKILLS = ['outs', 'potodds', 'equity', 'range', 'player', 'decision'] as const;
+export const SKILLS = ['outs', 'potodds', 'equity', 'range', 'player', 'decision', 'nuts', 'opening'] as const;
 export type Skill = (typeof SKILLS)[number];
 
 /** Skills you answer in a checkpoint. "decision" is graded from the action you take. */
@@ -11,6 +11,8 @@ export const SKILL_NAMES: Record<Skill, string> = {
   range: 'Range read',
   player: 'Player read',
   decision: 'Decisions',
+  nuts: 'Reading the board (drill)',
+  opening: 'Opening ranges (drill)',
 };
 
 /** Tolerance by level for numeric skills: level 0 is the default, then it tightens as you improve. */
@@ -23,7 +25,7 @@ export const TOLERANCE: Partial<Record<Skill, number[]>> = {
 
 /** Starting target times in seconds; they shrink once you're accurate. */
 export const BASE_TARGET_S: Record<Skill, number> = {
-  outs: 10, potodds: 10, equity: 12, range: 15, player: 6, decision: 0,
+  outs: 10, potodds: 10, equity: 12, range: 15, player: 6, decision: 0, nuts: 12, opening: 5,
 };
 
 export interface AnswerRecord {

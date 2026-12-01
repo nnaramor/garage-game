@@ -25,7 +25,7 @@ export function Assessment({ record, game }: { record: SessionRecord; game: Game
       const past = (await db.sessions.orderBy('startedAt').toArray()).filter((s) => s.id !== record.id && s.startedAt < record.startedAt);
       const result = assess(reviews, answers, record.id, past);
       setA(result);
-      await db.sessions.update(record.id, { decisions: { graded: result.decisions.graded, right: result.decisions.right, cost: result.decisions.cost } });
+      await db.sessions.update(record.id, { decisions: { graded: result.decisions.graded, right: result.decisions.right, cost: result.decisions.cost, badCalls: result.decisions.badCalls, badFolds: result.decisions.badFolds } });
     })();
     return () => { cancelled = true; };
   }, [record.id]); // eslint-disable-line react-hooks/exhaustive-deps

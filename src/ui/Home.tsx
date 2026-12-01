@@ -46,6 +46,10 @@ export function Home() {
         ) : (
           <Btn kind="primary" className="h-16 text-lg" onClick={() => go('roster')}>Start a session</Btn>
         )}
+        <div className="grid grid-cols-2 gap-3">
+          <Btn onClick={() => go('drills')}>Drills</Btn>
+          <Btn onClick={() => go('history')}>Hand history</Btn>
+        </div>
         <Btn onClick={() => go('progress')}>Your progress</Btn>
         <Btn onClick={() => { useApp.setState({ logFor: null }); go('logHand'); }}>Log a real hand</Btn>
         <Btn onClick={() => go('players')}>Players ({profiles.length})</Btn>

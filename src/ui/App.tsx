@@ -12,6 +12,9 @@ import { Broke } from './Bankroll';
 import { ProfileEditor } from './editor/ProfileEditor';
 import { LogHand } from './LogHand';
 import { Luck } from './Luck';
+import { Drills } from './Drills';
+import { History } from './History';
+import { Leaks } from './Leaks';
 
 export function App() {
   const { ready, screen, init } = useApp();
@@ -29,6 +32,9 @@ export function App() {
     case 'editor': return <ProfileEditor />;
     case 'logHand': return <LogHand />;
     case 'luck': return <Luck />;
+    case 'drills': return <Drills />;
+    case 'history': return <History />;
+    case 'leaks': return <Leaks />;
     default: return <Home />;
   }
 }

@@ -10,7 +10,7 @@ import { applySession, freshBankroll, resetBankroll, type Bankroll, type BankEve
 import { guestProfile } from '../bankroll/guest';
 import { HERO } from '../game/controller';
 
-export type Screen = 'home' | 'roster' | 'table' | 'results' | 'players' | 'data' | 'progress' | 'hero' | 'broke' | 'editor' | 'logHand' | 'luck';
+export type Screen = 'home' | 'roster' | 'table' | 'results' | 'players' | 'data' | 'progress' | 'hero' | 'broke' | 'editor' | 'logHand' | 'luck' | 'drills' | 'history' | 'leaks';
 export type CheckpointFreq = 'every' | 'big' | 'random' | 'off';
 export type Speed = 'slow' | 'normal' | 'fast';
 

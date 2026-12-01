@@ -1,0 +1,73 @@
+import { test, expect, type Page } from '@playwright/test';
+
+function watch(page: Page) {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  return errors;
+}
+
+/** Answer whatever drill is on screen with something. */
+async function answerOne(page: Page) {
+  // Wait until the question is on screen (it loads the review queue first).
+  await page.locator('[role=group][aria-label=Choices], button:text-is("Check"), button:text-is("Open")').first().waitFor();
+  const open = page.getByRole('button', { name: 'Open', exact: true });
+  if (await open.count()) return open.click();
+  const choices = page.getByRole('group', { name: 'Choices' }).getByRole('button');
+  if (await choices.count()) await choices.first().click();
+  const check = page.getByRole('button', { name: 'Check', exact: true });
+  if (await check.count()) await check.click();
+}
+
+test('every drill type can be answered, and misses are queued', async ({ page }) => {
+  const errors = watch(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Drills' }).click();
+  for (const name of ['Outs flash', 'Pot odds flash', "What's the nuts?", 'What beats me?', 'Range vs. board', 'Open or fold?']) {
+    await page.getByRole('button', { name: new RegExp(`^${name.replace(/[?.]/g, '\\$&')}`) }).click();
+    await answerOne(page);
+    await expect(page.getByText(/^(Right\.|Not quite\.)$/)).toBeVisible();
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+  }
+  await page.getByRole('button', { name: 'Lesson: positions' }).click();
+  await expect(page.getByText('Under the gun', { exact: true })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('hand history lists hands and replays one step by step', async ({ page }) => {
+  const errors = watch(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Start a session' }).click();
+  await page.getByRole('button', { name: /^AL\s*Alex/ }).click();
+  await page.getByRole('button', { name: /^JO\s*Jordan/ }).click();
+  await page.getByRole('button', { name: /^Blind/ }).click();
+  await page.getByRole('button', { name: 'Take a seat' }).click();
+  for (let i = 0; i < 40; i++) {
+    const next = page.getByRole('button', { name: 'Next hand' });
+    if (await next.count()) await next.click({ timeout: 1000 }).catch(() => {});
+    else {
+      const act = page.getByRole('button', { name: /^(Check|Call \$\d+)$/ });
+      if ((await act.count()) && (await act.first().isEnabled({ timeout: 500 }).catch(() => false))) await act.first().click({ timeout: 1000 }).catch(() => {});
+    }
+    await page.waitForTimeout(100);
+  }
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await page.getByRole('button', { name: 'Pause and go home' }).click();
+  await page.getByRole('button', { name: 'Hand history' }).click();
+  await page.getByRole('listitem').first().getByRole('button').click();
+  await expect(page.getByText(/^Blinds are in\./)).toBeVisible();
+  await page.getByRole('button', { name: 'Forward one step' }).click();
+  await page.getByRole('button', { name: 'Last' }).click();
+  await page.getByText("Show everyone's cards").click();
+  await expect(page.getByRole('button', { name: 'Last' })).toBeDisabled();
+  expect(errors).toEqual([]);
+});
+
+test('the leak report opens from progress', async ({ page }) => {
+  const errors = watch(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Your progress' }).click();
+  await page.getByRole('button', { name: 'Leak report' }).click();
+  await expect(page.getByRole('heading', { name: 'Leak report' })).toBeVisible();
+  await expect(page.getByText('HOW THE TABLE SEES YOU')).toBeVisible();
+  expect(errors).toEqual([]);
+});

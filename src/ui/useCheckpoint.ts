@@ -93,7 +93,7 @@ export function useCheckpoint(game: GameController | null, hand: Hand | null, he
     const now = new Date().toISOString();
     const base = { date: now, sessionId: game.record.id, handId: t.handId, street: t.street, villainId: t.villainId, tags: t.tags };
     const records: AnswerRecord[] = stage.grades.map((g, k) => ({
-      ...base, skill: g.skill, answer: stage.asked[k].answer, truth: g.truthText, correct: g.correct, error: g.error, ms: stage.asked[k].ms, level: stats[g.skill].level,
+      ...base, skill: g.skill, answer: stage.asked[k].answer, truth: g.skill === 'range' ? t.range.groups : g.truthText, correct: g.correct, error: g.error, ms: stage.asked[k].ms, level: stats[g.skill].level,
     }));
     if (verdict.correct !== null) records.push({ ...base, skill: 'decision', answer: a.type, truth: verdict.text, correct: verdict.correct, error: null, ms: 0, level: 0 });
     void saveAnswers(records);

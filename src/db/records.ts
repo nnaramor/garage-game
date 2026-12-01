@@ -24,7 +24,7 @@ export interface SessionRecord {
   rebuys: Record<string, number>;
   sevenDeuceWins: Record<string, number>;
   /** Calls and folds after the flop, checked against ranges, stored for trends. */
-  decisions?: { graded: number; right: number; cost: number };
+  decisions?: { graded: number; right: number; cost: number; badCalls?: number; badFolds?: number };
 }
 
 export interface HandRecord {

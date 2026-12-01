@@ -27,7 +27,7 @@ function Sheet({ children, tall }: { children: React.ReactNode; tall?: boolean }
   );
 }
 
-function Stepper({ value, set, min, max, unit = '', step = 1 }: { value: number; set: (v: number) => void; min: number; max: number; unit?: string; step?: number }) {
+export function Stepper({ value, set, min, max, unit = '', step = 1 }: { value: number; set: (v: number) => void; min: number; max: number; unit?: string; step?: number }) {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-center gap-4">
@@ -162,7 +162,7 @@ function Q({ title, sub }: { title: string; sub: string }) {
 
 const pctText = (x: number) => `${Math.round(x * 100)}%`;
 
-function Bars({ mine, truth }: { mine: Record<RangeGroup, number>; truth: Record<RangeGroup, number> }) {
+export function Bars({ mine, truth }: { mine: Record<RangeGroup, number>; truth: Record<RangeGroup, number> }) {
   return (
     <div className="flex flex-col gap-1.5">
       {RANGE_GROUPS.map((g) => (

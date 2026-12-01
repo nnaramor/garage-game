@@ -44,7 +44,10 @@ tests/        Vitest
    - End-of-session assessment re-checks every bet faced after the flop against profile ranges; lifetime bankroll (sock drawer → bank → house → game over).
    - Hardening: table screen split into src/ui/table, crash screen, Playwright smoke tests in CI gate the deploy.
 5. Profile editor, log a real hand, luck ledger, mirror seat, keep-a-neighbor — done. Profile edits record slider/type changes in history; real-hand logs suggest one-step nudges (or more confidence when they agree with your read) and change nothing until accepted.
-6. Drills, hand history replay, leak report — next.
+6. Drills, hand history replay, leak report — done.
+   - Drills: outs flash, pot odds flash, the nuts, what beats me, range vs. board (your real players' profile ranges), open or fold by position, plus a positions lesson. Items come from seeds; misses return through a small Leitner queue (3, 8, 20 items later) stored in settings.
+   - Hand history: filters (opponent, your position, won/lost, 7-2, missed checkpoint) and step-through replay with every card revealable.
+   - Leak report: weakest skills, misses by board texture, which way you lean on outs, pot odds and equity, per-player range-read bias (e.g. overestimating bluffs) and mood misreads, and bad calls vs. bad folds across sessions.
 
 `scripts/profile-report.ts` simulates the bots and prints how each profile actually plays (VPIP, PFR, aggression, win rate).
 
