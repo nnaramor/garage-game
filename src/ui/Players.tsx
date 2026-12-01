@@ -36,7 +36,7 @@ export function Players() {
         {list.map((p) => (
           <li key={p.id}>
             <button onClick={() => setOpenId(p.id)} className={`flex min-h-14 w-full items-center gap-3 rounded-xl border border-line bg-raised px-3 text-left ${p.retired ? 'opacity-50' : ''}`}>
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-[#4b6157] bg-[#26332d] font-display text-sm font-semibold">{p.initials}</span>
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-line-strong bg-avatar font-display text-sm font-semibold">{p.initials}</span>
               <span>
                 <span className="block font-semibold">{p.name}{p.retired ? ' (retired)' : ''}</span>
                 <span className="block text-xs text-muted">{ARCHETYPE_LABELS[p.archetype]}{p.label ? ` · ${p.label}` : ''}</span>
@@ -47,7 +47,7 @@ export function Players() {
       </ul>
       <label className="flex min-h-12 items-center justify-between rounded-xl border border-line bg-raised px-3 text-sm">
         <span>Show retired players</span>
-        <input type="checkbox" checked={showRetired} onChange={(e) => useApp.setState({ showRetired: e.target.checked })} className="h-6 w-6 accent-[#e8b64c]" />
+        <input type="checkbox" checked={showRetired} onChange={(e) => useApp.setState({ showRetired: e.target.checked })} className="h-6 w-6 accent-gold" />
       </label>
     </Screen>
   );
@@ -97,8 +97,8 @@ function Sheet({ p, back }: { p: Profile; back: () => void }) {
         <Btn onClick={() => void duplicate()}>Duplicate</Btn>
         <Btn onClick={() => void retire()}>{p.retired ? 'Bring back' : 'Retire (hide)'}</Btn>
       </div>
-      <button onClick={() => void remove()} className="min-h-11 rounded-xl border border-[#7a3c35] text-sm text-[#ff9d90]">Delete {p.name}</button>
-      <section className="rounded-2xl border border-[#22302a] bg-surface p-4">
+      <button onClick={() => void remove()} className="min-h-11 rounded-xl border border-loss-line text-sm text-loss">Delete {p.name}</button>
+      <section className="rounded-2xl border border-raised-2 bg-surface p-4">
         <h2 className="mb-2 font-display text-xs tracking-[.1em] text-gold">STATS</h2>
         {SLIDER_KEYS.map((k) => {
           const s = p.sliders[k];
@@ -106,7 +106,7 @@ function Sheet({ p, back }: { p: Profile; back: () => void }) {
             <div key={k} className="grid grid-cols-[100px_1fr_22px_36px] items-center gap-2 py-1.5" title={SLIDER_HELP[k]}>
               <span className="text-[13px]">{SLIDER_LABELS[k]}</span>
               <span className="grid grid-cols-10 gap-0.5" aria-label={`${s.value} out of 10`}>
-                {Array.from({ length: 10 }, (_, i) => <span key={i} className={`h-2.5 rounded-sm ${i < s.value ? 'bg-gold' : 'bg-[#2a3833]'}`} />)}
+                {Array.from({ length: 10 }, (_, i) => <span key={i} className={`h-2.5 rounded-sm ${i < s.value ? 'bg-gold' : 'bg-raised-3'}`} />)}
               </span>
               <span className="text-right font-display font-bold">{s.value}</span>
               <span className="text-right text-[11px] text-muted">{CONF[s.confidence]}</span>
@@ -115,18 +115,18 @@ function Sheet({ p, back }: { p: Profile; back: () => void }) {
         })}
       </section>
       {p.states.length > 0 && (
-        <section className="rounded-2xl border border-[#22302a] bg-surface p-4">
+        <section className="rounded-2xl border border-raised-2 bg-surface p-4">
           <h2 className="mb-2 font-display text-xs tracking-[.1em] text-gold">MOODS</h2>
           <ul className="text-sm">{p.states.map((s) => <li key={s.id}>{s.name}{(p.initialState ?? p.states[0].id) === s.id ? ' (starts here)' : ''}</li>)}</ul>
         </section>
       )}
       {p.quirks.length > 0 && (
-        <section className="rounded-2xl border border-[#22302a] bg-surface p-4">
+        <section className="rounded-2xl border border-raised-2 bg-surface p-4">
           <h2 className="mb-2 font-display text-xs tracking-[.1em] text-gold">QUIRKS</h2>
           <ul className="list-disc pl-5 text-sm">{p.quirks.map((q) => <li key={q.id}>{q.label}</li>)}</ul>
         </section>
       )}
-      <section className="rounded-2xl border border-[#22302a] bg-surface p-4">
+      <section className="rounded-2xl border border-raised-2 bg-surface p-4">
         <h2 className="mb-2 font-display text-xs tracking-[.1em] text-gold">NOTES</h2>
         {p.notes.length === 0 ? <p className="text-sm text-muted">No notes yet. Log a real hand to add one.</p> : (
           <ul className="flex flex-col gap-1.5 text-sm">
@@ -134,7 +134,7 @@ function Sheet({ p, back }: { p: Profile; back: () => void }) {
           </ul>
         )}
       </section>
-      <section className="rounded-2xl border border-[#22302a] bg-surface p-4">
+      <section className="rounded-2xl border border-raised-2 bg-surface p-4">
         <h2 className="mb-2 font-display text-xs tracking-[.1em] text-gold">HOW YOUR READ HAS CHANGED</h2>
         {history.length === 0 ? <p className="text-sm text-muted">No changes yet.</p> : (
           <ul className="flex flex-col gap-2 text-sm">

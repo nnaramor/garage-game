@@ -30,14 +30,14 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
     if (!this.state.error) return this.props.children;
     return (
       <div className="mx-auto flex min-h-dvh max-w-[520px] flex-col justify-center gap-4 px-6 text-center">
-        <p className="font-display text-xs tracking-[.14em] text-[#ff9d90]">SOMETHING BROKE</p>
+        <p className="font-display text-xs tracking-[.14em] text-loss">SOMETHING BROKE</p>
         <h1 className="font-display text-3xl font-bold">Misdeal.</h1>
         <p className="text-[15px] leading-6 text-muted">
           This screen hit a bug. Your players, hands and progress are still saved on this phone. Saving a backup first is a good idea.
         </p>
-        <p className="break-words rounded-lg bg-raised p-2 font-mono text-xs text-[#cfd9d3]">{this.state.error.message}</p>
+        <p className="break-words rounded-lg bg-raised p-2 font-mono text-xs text-ink-soft">{this.state.error.message}</p>
         <button onClick={() => void backupNow()} className="min-h-12 rounded-xl border border-line bg-raised font-display font-semibold">Save a backup</button>
-        <button onClick={this.home} className="min-h-12 rounded-xl bg-gold font-display font-semibold text-[#1a1208]">Back to home</button>
+        <button onClick={this.home} className="min-h-12 rounded-xl bg-gold font-display font-semibold text-on-gold">Back to home</button>
       </div>
     );
   }

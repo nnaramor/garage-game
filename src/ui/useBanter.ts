@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Hand } from '../engine/hand';
-import type { GameController } from '../game/controller';
+import { HERO, type GameController } from '../game/controller';
 import { BanterEngine, type Said } from '../banter/banter';
 import type { QuickChat } from '../banter/lines';
 
@@ -22,6 +22,7 @@ export function useBanter(game: GameController | null, hand: Hand | null, tick: 
   const endedFor = useRef<Hand | null>(null);
   const startedFor = useRef<Hand | null>(null);
   const timers = useRef<number[]>([]);
+  const boardSeen = useRef<{ hand: Hand | null; n: number; events: number }>({ hand: null, n: 0, events: 0 });
 
   const add = useCallback((said: Said[], delay = 0) => {
     said.forEach((s, k) => {
@@ -49,6 +50,13 @@ export function useBanter(game: GameController | null, hand: Hand | null, tick: 
       lastSeq.current = d.seq;
       add(e.onBotAction(game));
     }
+    // New cards on the board; your own shove.
+    if (boardSeen.current.hand !== hand) boardSeen.current = { hand, n: hand.board.length, events: hand.events.length };
+    if (hand.board.length > boardSeen.current.n && !hand.done) add(e.onStreet(game), 500);
+    for (const ev of hand.events.slice(boardSeen.current.events)) {
+      if (ev.kind === 'action' && ev.allIn && hand.players[ev.player].playerId === HERO) add(e.onHeroAllIn(game), 300);
+    }
+    boardSeen.current = { hand, n: hand.board.length, events: hand.events.length };
     if (hand.done && endedFor.current !== hand) {
       endedFor.current = hand;
       add(e.onHandEnd(game, hand), 400);

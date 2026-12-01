@@ -22,6 +22,7 @@ export function Roster() {
   const [mode, setMode] = useState<InfoMode>('readcheck');
   const [rebuyBelow, setRebuyBelow] = useState(settings.rules.rebuyBelow);
   const [mirror, setMirror] = useState(false);
+  const [showStandIns, setShowStandIns] = useState(false);
   const total = picked.size + neighbors + (mirror ? 1 : 0);
   const full = total >= 8;
 
@@ -35,8 +36,8 @@ export function Roster() {
   return (
     <Screen title="Who showed up?" kicker="NEW SESSION" back={() => go('home')}>
       <p className="-mt-2 text-sm text-muted">{total} of 8 seats filled, plus you.</p>
-      <ul className="flex flex-col gap-2">
-        {profiles.map((p) => {
+      {(() => {
+        const row = (p: (typeof profiles)[number]) => {
           const on = picked.has(p.id);
           return (
             <li key={p.id}>
@@ -44,19 +45,36 @@ export function Roster() {
                 onClick={() => toggle(p.id)}
                 aria-pressed={on}
                 disabled={!on && full}
-                className={`flex min-h-14 w-full items-center gap-3 rounded-xl border px-3 text-left disabled:opacity-40 ${on ? 'border-gold bg-[#2a2312]' : 'border-line bg-raised'}`}
+                className={`flex min-h-14 w-full items-center gap-3 rounded-xl border px-3 py-2 text-left transition-colors active:scale-[.99] disabled:opacity-40 ${on ? 'border-gold bg-gold-tint' : 'border-line bg-raised'}`}
               >
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-[#4b6157] bg-[#26332d] font-display text-sm font-semibold">{p.initials}</span>
-                <span className="flex-1">
-                  <span className="block font-semibold">{p.name}</span>
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-line-strong bg-avatar font-display text-sm font-semibold">{p.initials}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-semibold">{p.name}</span>
                   <span className="block text-xs text-muted">{ARCHETYPE_LABELS[p.archetype]}{p.label ? ` · ${p.label}` : ''}</span>
                 </span>
-                <span aria-hidden="true" className={`flex h-6 w-6 items-center justify-center rounded-full border-2 ${on ? 'border-gold bg-gold text-[#1a1208]' : 'border-[#4b6157]'}`}>{on ? '✓' : ''}</span>
+                <span aria-hidden="true" className={`flex h-6 w-6 items-center justify-center rounded-full border-2 ${on ? 'border-gold bg-gold text-on-gold' : 'border-line-strong'}`}>{on ? '✓' : ''}</span>
               </button>
             </li>
           );
-        })}
-      </ul>
+        };
+        const real = profiles.filter((p) => !p.id.startsWith('ph_'));
+        const standIns = profiles.filter((p) => p.id.startsWith('ph_'));
+        const tuck = real.length > 0 && standIns.length > 0;
+        return (
+          <>
+            <ul className="flex flex-col gap-2">{(tuck ? real : profiles).map(row)}</ul>
+            {tuck && (
+              <div>
+                <button onClick={() => setShowStandIns(!showStandIns)} aria-expanded={showStandIns} className="flex min-h-11 w-full items-center justify-between rounded-xl px-1 text-sm font-semibold text-muted">
+                  <span>Stand-in players ({standIns.length}){standIns.some((p) => picked.has(p.id)) ? ' · some picked' : ''}</span>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true" className={`transition-transform ${showStandIns ? 'rotate-180' : ''}`}><path d="M6 9l6 6 6-6" /></svg>
+                </button>
+                {showStandIns && <ul className="fade-in mt-1 flex flex-col gap-2">{standIns.map(row)}</ul>}
+              </div>
+            )}
+          </>
+        );
+      })()}
 
       <div className="flex items-center justify-between rounded-xl border border-line bg-raised px-3 py-2">
         <div>
@@ -70,12 +88,12 @@ export function Roster() {
         </div>
       </div>
 
-      <label className={`flex items-center justify-between rounded-xl border px-3 py-2 ${mirror ? 'border-gold bg-[#2a2312]' : 'border-line bg-raised'}`}>
+      <label className={`flex items-center justify-between rounded-xl border px-3 py-2 ${mirror ? 'border-gold bg-gold-tint' : 'border-line bg-raised'}`}>
         <span>
           <span className="block font-semibold">Mirror seat</span>
           <span className="block text-xs text-muted">A bot that plays like you, built from your hands. See what the good players see.</span>
         </span>
-        <input type="checkbox" checked={mirror} disabled={!mirror && full} onChange={(e) => setMirror(e.target.checked)} className="h-6 w-6 shrink-0 accent-[#e8b64c]" />
+        <input type="checkbox" checked={mirror} disabled={!mirror && full} onChange={(e) => setMirror(e.target.checked)} className="h-6 w-6 shrink-0 accent-gold" />
       </label>
 
       <fieldset className="flex flex-col gap-2">
@@ -86,10 +104,10 @@ export function Roster() {
             disabled={!m.ready}
             onClick={() => setMode(m.id)}
             aria-pressed={mode === m.id}
-            className={`flex min-h-12 items-center justify-between rounded-xl border px-3 text-left disabled:opacity-40 ${mode === m.id ? 'border-gold bg-[#2a2312]' : 'border-line bg-raised'}`}
+            className={`flex min-h-12 items-center justify-between rounded-xl border px-3 py-2 text-left transition-colors disabled:opacity-40 ${mode === m.id ? 'border-gold bg-gold-tint' : 'border-line bg-raised'}`}
           >
-            <span className="font-semibold">{m.name}</span>
-            <span className="text-xs text-muted">{m.desc}</span>
+            <span className="shrink-0 whitespace-nowrap font-semibold">{m.name}</span>
+            <span className="ml-3 text-right text-xs text-muted">{m.desc}</span>
           </button>
         ))}
       </fieldset>
@@ -101,7 +119,7 @@ export function Roster() {
             key={st.id}
             onClick={() => void setSettings({ tableStyle: st.id })}
             aria-pressed={settings.tableStyle === st.id}
-            className={`flex min-h-12 flex-col items-start justify-center rounded-xl border px-3 py-2 text-left ${settings.tableStyle === st.id ? 'border-gold bg-[#2a2312]' : 'border-line bg-raised'}`}
+            className={`flex min-h-12 flex-col items-start justify-center rounded-xl border px-3 py-2 text-left ${settings.tableStyle === st.id ? 'border-gold bg-gold-tint' : 'border-line bg-raised'}`}
           >
             <span className="font-semibold">{st.name}</span>
             <span className="text-xs text-muted">{st.description}</span>

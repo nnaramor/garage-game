@@ -79,9 +79,9 @@ export function LogHand() {
                 <button
                   aria-pressed={on}
                   onClick={() => { const s = new Set(accepted); if (on) s.delete(n.key); else s.add(n.key); setAccepted(s); }}
-                  className={`flex w-full items-start gap-3 rounded-xl border p-3 text-left ${on ? 'border-gold bg-[#2a2312]' : 'border-line bg-raised'}`}
+                  className={`flex w-full items-start gap-3 rounded-xl border p-3 text-left ${on ? 'border-gold bg-gold-tint' : 'border-line bg-raised'}`}
                 >
-                  <span aria-hidden="true" className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 ${on ? 'border-gold bg-gold text-[#1a1208]' : 'border-[#4b6157]'}`}>{on ? '✓' : ''}</span>
+                  <span aria-hidden="true" className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 ${on ? 'border-gold bg-gold text-on-gold' : 'border-line-strong'}`}>{on ? '✓' : ''}</span>
                   <span>
                     <span className="block font-semibold">
                       {SLIDER_LABELS[n.key]}: {n.from === n.to ? `stays ${n.to}, more sure (${n.confidence})` : `${n.from} → ${n.to}`}
@@ -105,7 +105,7 @@ export function LogHand() {
         <span className="text-xs text-muted">Who</span>
         <div className="mt-1 flex flex-wrap gap-1.5">
           {regulars.map((x) => (
-            <button key={x.id} onClick={() => setWho(x.id)} aria-pressed={who === x.id} className={`min-h-10 rounded-full border px-3 text-sm ${who === x.id ? 'border-gold bg-[#2a2312] text-gold' : 'border-line bg-raised'}`}>{x.name}</button>
+            <button key={x.id} onClick={() => setWho(x.id)} aria-pressed={who === x.id} className={`min-h-10 rounded-full border px-3 text-sm ${who === x.id ? 'border-gold bg-gold-tint text-gold' : 'border-line bg-raised'}`}>{x.name}</button>
           ))}
         </div>
       </div>
@@ -125,7 +125,7 @@ export function LogHand() {
         <span className="text-xs text-muted">What you saw (tap any)</span>
         <div className="mt-1 flex flex-col gap-1.5">
           {OBSERVATIONS.map((o) => (
-            <button key={o.id} onClick={() => toggle(o.id)} aria-pressed={obs.includes(o.id)} className={`min-h-11 rounded-xl border px-3 text-left text-sm ${obs.includes(o.id) ? 'border-gold bg-[#2a2312]' : 'border-line bg-raised'}`}>
+            <button key={o.id} onClick={() => toggle(o.id)} aria-pressed={obs.includes(o.id)} className={`min-h-11 rounded-xl border px-3 text-left text-sm ${obs.includes(o.id) ? 'border-gold bg-gold-tint' : 'border-line bg-raised'}`}>
               {o.text}
             </button>
           ))}
@@ -134,7 +134,7 @@ export function LogHand() {
       <label className="block">
         <span className="text-xs text-muted">Cards shown (optional)</span>
         <input value={shown} onChange={(e) => setShown(e.target.value)} placeholder="Ah Kd" autoCapitalize="none" className="mt-1 h-11 w-full rounded-xl border border-line bg-raised px-3 font-display" />
-        {cardsError && <span className="mt-1 block text-xs text-[#ff9d90]">{cardsError}</span>}
+        {cardsError && <span className="mt-1 block text-xs text-loss">{cardsError}</span>}
       </label>
       <label className="block">
         <span className="text-xs text-muted">Note</span>

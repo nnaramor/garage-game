@@ -28,7 +28,7 @@ export function Progress() {
                 <span className="font-semibold">{SKILL_NAMES[s]}</span>
                 <span className="font-display text-lg font-semibold">{pct(st.recent)}</span>
               </div>
-              <div className="mt-1.5 h-2 rounded bg-[#2a3833]">
+              <div className="mt-1.5 h-2 rounded bg-raised-3">
                 <div className="h-2 rounded bg-gold" style={{ width: `${(st.recent ?? 0) * 100}%` }} />
               </div>
               <p className="mt-1.5 text-xs text-muted">

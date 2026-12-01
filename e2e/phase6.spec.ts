@@ -41,9 +41,11 @@ test('hand history lists hands and replays one step by step', async ({ page }) =
   await page.getByRole('button', { name: /^JO\s*Jordan/ }).click();
   await page.getByRole('button', { name: /^Blind/ }).click();
   await page.getByRole('button', { name: 'Take a seat' }).click();
-  for (let i = 0; i < 40; i++) {
+  // Play until at least two hands are done (not a fixed number of steps: bot speed varies by machine).
+  let finished = 0;
+  for (let i = 0; i < 400 && finished < 2; i++) {
     const next = page.getByRole('button', { name: 'Next hand' });
-    if (await next.count()) await next.click({ timeout: 1000 }).catch(() => {});
+    if (await next.count()) { if (await next.click({ timeout: 1000 }).then(() => true).catch(() => false)) finished++; }
     else {
       const act = page.getByRole('button', { name: /^(Check|Call \$\d+)$/ });
       if ((await act.count()) && (await act.first().isEnabled({ timeout: 500 }).catch(() => false))) await act.first().click({ timeout: 1000 }).catch(() => {});

@@ -3,7 +3,11 @@ import { makeRng } from '../src/engine/rng';
 import { DEFAULT_RULES } from '../src/engine/session';
 import { GameController, HERO } from '../src/game/controller';
 import { BanterEngine, bountyContext } from '../src/banter/banter';
-import { HERO_BOUNTY } from '../src/banter/lines';
+import { GENERIC, HERO_BOUNTY, LEAK } from '../src/banter/lines';
+import { boardTexture } from '../src/banter/banter';
+import { STOCK } from '../src/banter/stock';
+
+const LEAKS = new Set(Object.values(LEAK).flat());
 import { parseCards } from '../src/engine/cards';
 import { makeProfile, sliders } from '../src/profiles/build';
 import { placeholderProfiles } from '../src/profiles/placeholders';
@@ -80,7 +84,7 @@ describe('banter', () => {
             g.botStep();
             const d = g.lastDecision!;
             const said = b.onBotAction(g);
-            if (d.playerId === p.id && d.action.type === 'raise' && d.street !== 'preflop' && said.length) leaks++;
+            if (d.playerId === p.id && d.action.type === 'raise' && d.street !== 'preflop' && said.some((s) => s.playerId === p.id && LEAKS.has(s.text))) leaks++;
           }
         }
         g.finishHand();
@@ -88,7 +92,7 @@ describe('banter', () => {
       return leaks;
     };
     expect(count(leaky)).toBeGreaterThan(10);
-    expect(count(sharp)).toBeLessThan(count(leaky) / 3);
+    expect(count(sharp)).toBe(0);
   });
 });
 
@@ -124,7 +128,8 @@ describe('7-2 chat knows what just happened', () => {
     expect(bountyContext(g).kind).toBe('paid');
     const { hero, replies } = new BanterEngine(makeRng(3).next).onHeroChat(g, 'brag');
     expect(HERO_BOUNTY.paid).toContain(hero[0].text);
-    expect(replies.find((r) => r.playerId === 'w')?.text).toBe('Thank you kindly.');
+    // Their own line, or a stock one in their voice.
+    expect(['Thank you kindly.', ...GENERIC.collectBounty!]).toContain(replies.find((r) => r.playerId === 'w')?.text);
   });
 
   it('it still knows during the next hand, until that one finishes', () => {
@@ -132,5 +137,44 @@ describe('7-2 chat knows what just happened', () => {
     g.finishHand();
     g.startHand();
     expect(bountyContext(g).kind).toBe('paid');
+  });
+});
+
+
+describe('banter stays fresh', () => {
+  const talker = makeProfile({ id: 't', name: 'Talker', chattiness: 0.9, banter: { idle: [{ text: 'One.' }, { text: 'Two.' }, { text: 'Three.' }] } });
+  const quiet = makeProfile({ id: 'q', name: 'Quiet', chattiness: 0.15 });
+
+  it('does not repeat a line while there are unused ones', () => {
+    const b = new BanterEngine(makeRng(11).next);
+    const said = Array.from({ length: 40 }, () => b.line(talker, 'idle', null)!);
+    for (let i = 1; i < said.length; i++) expect(said[i]).not.toBe(said[i - 1]);
+    // Own lines plus stock lines in a loud voice: lots of variety.
+    expect(new Set(said).size).toBeGreaterThan(30);
+    expect(said.filter((t) => ['One.', 'Two.', 'Three.'].includes(t)).length).toBeGreaterThan(2);
+  });
+
+  it('quiet players only get short or quiet stock lines, never the loud ones', () => {
+    const b = new BanterEngine(makeRng(12).next);
+    const loud = new Set(STOCK.idle!.filter((l) => l.tone === 'loud').map((l) => l.text));
+    for (let i = 0; i < 200; i++) {
+      const t = b.line(quiet, 'idle', null)!;
+      expect(loud.has(t)).toBe(false);
+      expect(t.length).toBeLessThanOrEqual(30);
+    }
+  });
+
+  it('has at least ten times the original stock lines', () => {
+    const n = Object.values(STOCK).reduce((t, ls) => t + (ls?.length ?? 0), 0);
+    expect(n).toBeGreaterThan(520);
+  });
+
+  it('reads board textures', () => {
+    expect(boardTexture(parseCards('Ah7h2h'))).toBe('monotone');
+    expect(boardTexture(parseCards('9c9d2h'))).toBe('paired');
+    expect(boardTexture(parseCards('Kc7d2hAs'))).toBe('ace');
+    expect(boardTexture(parseCards('2c5d7h'))).toBe('low');
+    expect(boardTexture(parseCards('KcQdTh'))).toBe('broadway');
+    expect(boardTexture(parseCards('Kc8d3h'))).toBe('any');
   });
 });

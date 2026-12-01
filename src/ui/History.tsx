@@ -44,7 +44,7 @@ export function History() {
 
   const shown = filterHands(hands, f, missed).slice(0, 150);
   const chip = (on: boolean, label: string, onClick: () => void) => (
-    <button key={label} onClick={onClick} aria-pressed={on} className={`min-h-9 rounded-full border px-3 text-sm ${on ? 'border-gold bg-[#2a2312] text-gold' : 'border-line bg-raised'}`}>{label}</button>
+    <button key={label} onClick={onClick} aria-pressed={on} className={`min-h-9 rounded-full border px-3 text-sm ${on ? 'border-gold bg-gold-tint text-gold' : 'border-line bg-raised'}`}>{label}</button>
   );
 
   return (
@@ -83,7 +83,7 @@ export function History() {
                   <span className="block"><PosChip label={me.position} /> <span className="text-muted">{r.startedAt.slice(0, 10)} · hand {r.handNo + 1}</span></span>
                   <span className="block truncate text-xs text-muted">{involved(r).map(nameOf).join(', ') || 'Everyone folded'}{r.result.bounties.length ? ' · 7-2!' : ''}{missed.has(r.id) ? ' · missed checkpoint' : ''}</span>
                 </span>
-                <span className={`font-display font-semibold ${net > 0 ? 'text-[#7fe0a8]' : net < 0 ? 'text-[#ff9d90]' : 'text-muted'}`}>{signed(net)}</span>
+                <span className={`font-display font-semibold ${net > 0 ? 'text-win' : net < 0 ? 'text-loss' : 'text-muted'}`}>{signed(net)}</span>
               </button>
             </li>
           );
@@ -111,8 +111,8 @@ function Replay({ rec, nameOf, back }: { rec: HandRecord; nameOf: (id: string) =
     <Screen title={`Hand ${rec.handNo + 1}`} kicker={rec.startedAt.slice(0, 10)} back={back}>
       <div className="rounded-2xl bg-felt p-3">
         <div className="flex items-center justify-between text-sm">
-          <span className="font-display font-semibold text-[#f3e7c4]">Pot ${fr.pot}</span>
-          <span className="text-xs uppercase tracking-wide text-[#cfd9d3]">{fr.street}</span>
+          <span className="font-display font-semibold text-paper-warm">Pot ${fr.pot}</span>
+          <span className="text-xs uppercase tracking-wide text-ink-soft">{fr.street}</span>
         </div>
         <div className="mt-2 flex justify-center gap-1.5">
           {[0, 1, 2, 3, 4].map((i) => (fr.board[i] !== undefined ? <CardFace key={i} c={fr.board[i]} /> : <EmptySlot key={i} />))}
@@ -124,7 +124,7 @@ function Replay({ rec, nameOf, back }: { rec: HandRecord; nameOf: (id: string) =
           const isHero = i === rec.heroIdx;
           const faceUp = isHero || reveal || (last && shownAtEnd.has(i));
           return (
-            <li key={i} className={`grid grid-cols-[1fr_auto_auto] items-center gap-2 border-b border-[#22302a] py-1.5 ${fr.folded[i] ? 'opacity-40' : ''} ${fr.actor === i ? 'text-gold' : ''}`}>
+            <li key={i} className={`grid grid-cols-[1fr_auto_auto] items-center gap-2 border-b border-raised-2 py-1.5 ${fr.folded[i] ? 'opacity-40' : ''} ${fr.actor === i ? 'text-gold' : ''}`}>
               <span className="flex items-center gap-2 text-sm"><PosChip label={p.position} /> {byIdx(i)}</span>
               <span className="flex gap-0.5">{faceUp ? p.hole.map((c) => <CardFace key={c} c={c} size="sm" />) : <><CardBack size="sm" /><CardBack size="sm" /></>}</span>
               <span className="w-20 text-right font-display text-sm">${fr.stacks[i]}{fr.committed[i] ? <span className="text-muted"> · ${fr.committed[i]}</span> : null}</span>
@@ -140,7 +140,7 @@ function Replay({ rec, nameOf, back }: { rec: HandRecord; nameOf: (id: string) =
       </div>
       <label className="flex min-h-11 items-center justify-between rounded-xl border border-line bg-raised px-3 text-sm">
         <span>Show everyone's cards</span>
-        <input type="checkbox" checked={reveal} onChange={(e) => setReveal(e.target.checked)} className="h-6 w-6 accent-[#e8b64c]" />
+        <input type="checkbox" checked={reveal} onChange={(e) => setReveal(e.target.checked)} className="h-6 w-6 accent-gold" />
       </label>
       {last && summary && (
         <div className="rounded-xl bg-raised p-3 text-sm leading-5">

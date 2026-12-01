@@ -8,11 +8,11 @@ const where = (b: Bankroll) =>
 /** Home screen: the lifetime tally and where the money is. */
 export function BankCard() {
   const b = useApp((s) => s.bankroll);
-  const tone = b.lifetime > 0 ? 'text-[#7fe0a8]' : b.lifetime < 0 ? 'text-[#ff9d90]' : '';
+  const tone = b.lifetime > 0 ? 'text-win' : b.lifetime < 0 ? 'text-loss' : '';
   return (
     <section className="rounded-xl border border-line bg-surface p-4">
       <div className="flex items-baseline justify-between">
-        <span className="font-display text-xs tracking-[.1em] text-gold">LIFETIME</span>
+        <span className="tape">LIFETIME</span>
         <span className={`font-display text-2xl font-bold ${tone}`}>{b.lifetime > 0 ? '+' : ''}{dollars(b.lifetime)}</span>
       </div>
       <div className="mt-2 grid grid-cols-3 gap-2 text-center">
@@ -27,8 +27,8 @@ export function BankCard() {
 
 function Pile({ label, value, owed }: { label: string; value: number; owed?: boolean }) {
   return (
-    <div className="rounded-lg bg-raised py-2">
-      <div className={`font-display text-sm font-semibold ${owed && value > 0 ? 'text-[#ff9d90]' : ''}`}>{dollars(value)}</div>
+    <div className="rounded-lg border border-line-soft bg-raised py-2 shadow-[inset_0_1px_0_rgba(255,255,255,.04)]">
+      <div className={`tabular font-display text-sm font-semibold ${owed && value > 0 ? 'text-loss' : ''}`}>{dollars(value)}</div>
       <div className="text-[11px] text-muted">{label}</div>
     </div>
   );
@@ -57,7 +57,7 @@ export function Broke() {
   const { bankroll: b, resetMoney } = useApp();
   return (
     <div className="mx-auto flex min-h-dvh max-w-[520px] flex-col justify-center gap-6 px-6 pb-[max(24px,env(safe-area-inset-bottom))] pt-[max(24px,env(safe-area-inset-top))] text-center">
-      <p className="font-display text-xs tracking-[.14em] text-[#ff9d90]">GAME OVER</p>
+      <p className="font-display text-xs tracking-[.14em] text-loss">GAME OVER</p>
       <h1 className="font-display text-5xl font-bold">Empty pockets.</h1>
       <p className="text-[15px] leading-6 text-muted">
         The sock drawer's bare, the bank account's at zero, and the house has stopped taking your calls.

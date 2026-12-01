@@ -40,3 +40,28 @@ export function shownCards(h: Hand): Map<number, number[]> {
   for (const e of h.events) if (e.kind === 'show') m.set(e.player, e.cards);
   return m;
 }
+
+/** The last few things that happened, newest last, in plain words ("Sam raises to $12"). */
+export function recentActions(h: Hand, nameOf: (i: number) => string, n = 3): string[] {
+  const out: string[] = [];
+  let betMade = false;
+  for (const e of h.events as HandEvent[]) {
+    if (e.kind === 'street') {
+      betMade = false;
+      out.push(`The ${e.street} comes`);
+      continue;
+    }
+    if (e.kind !== 'action') continue;
+    const who = nameOf(e.player);
+    const you = who === 'You';
+    const s = you ? '' : 's';
+    const a = e.action;
+    if (a.type === 'raise') {
+      out.push(e.allIn ? `${who} ${you ? 'are' : 'is'} all-in for $${a.to}` : betMade || e.street === 'preflop' ? `${who} raise${s} to $${a.to}` : `${who} bet${s} $${a.to}`);
+      betMade = true;
+    } else if (a.type === 'call') out.push(`${who} call${s}${e.allIn ? ' all-in' : ''}`);
+    else if (a.type === 'check') out.push(`${who} check${s}`);
+    else out.push(`${who} fold${s}`);
+  }
+  return out.slice(-n);
+}

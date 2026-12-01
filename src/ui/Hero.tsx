@@ -40,12 +40,12 @@ export function Hero() {
       <p className="-mt-2 text-sm leading-5 text-muted">
         Grey is how you think you play: set it once with − and +. Gold is what the app measures from your hands. The gap is the lesson.
       </p>
-      <section className="rounded-2xl border border-[#22302a] bg-surface p-4">
+      <section className="rounded-2xl border border-raised-2 bg-surface p-4">
         {HERO_TRAITS.map((t) => {
           const m = sheet[t.key];
           const mine = (self[t.key] as number | undefined) ?? null;
           return (
-            <div key={t.key} className="border-b border-[#22302a] py-2.5 last:border-0">
+            <div key={t.key} className="border-b border-raised-2 py-2.5 last:border-0">
               <div className="flex items-center justify-between">
                 <span className="text-sm font-medium">{t.name}</span>
                 <span className="flex items-center gap-1">
@@ -55,21 +55,21 @@ export function Hero() {
                 </span>
               </div>
               <div className="mt-1.5 flex flex-col gap-1">
-                <Bar value={mine} tone="bg-[#6d8077]" />
+                <Bar value={mine} tone="bg-faint-2" />
                 <Bar value={m.value} tone="bg-gold" />
               </div>
-              <p className="mt-1 text-xs text-[#8fa198]">
+              <p className="mt-1 text-xs text-faint">
                 {t.help}. {m.value === null ? `Measured: not enough data yet (${m.sample} so far).` : `Measured ${m.value} from ${m.sample}.`}
               </p>
             </div>
           );
         })}
       </section>
-      <section className="rounded-2xl border border-[#22302a] bg-surface p-4">
+      <section className="rounded-2xl border border-raised-2 bg-surface p-4">
         <h2 className="font-display text-xs tracking-[.1em] text-gold">HOW THE TABLE SEES YOU</h2>
         <div className="mt-2 flex flex-col gap-2 text-sm leading-5">{tableView(n, profiles.filter((p) => p.adapts.enabled).map((p) => p.name)).map((l) => <p key={l}>{l}</p>)}</div>
       </section>
-      <section className="rounded-2xl border border-[#22302a] bg-surface p-4">
+      <section className="rounded-2xl border border-raised-2 bg-surface p-4">
         <h2 className="font-display text-xs tracking-[.1em] text-gold">THE NUMBERS</h2>
         <ul className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
           <li>Hands played: {pct(n.vpip)}</li>
@@ -81,7 +81,7 @@ export function Hero() {
         </ul>
       </section>
       {bySession.length > 1 && (
-        <section className="rounded-2xl border border-[#22302a] bg-surface p-4">
+        <section className="rounded-2xl border border-raised-2 bg-surface p-4">
           <h2 className="font-display text-xs tracking-[.1em] text-gold">OVER TIME</h2>
           <table className="mt-2 w-full text-sm">
             <thead><tr className="text-left text-xs text-muted"><th className="font-normal">Session</th><th className="font-normal">Hands</th><th className="font-normal">Played</th><th className="font-normal">Chased</th></tr></thead>
@@ -99,7 +99,7 @@ export function Hero() {
 
 function Bar({ value, tone }: { value: number | null; tone: string }) {
   return (
-    <div className="h-2.5 rounded bg-[#2a3833]">
+    <div className="h-2.5 rounded bg-raised-3">
       {value !== null && <div className={`h-2.5 rounded ${tone}`} style={{ width: `${value * 10}%` }} />}
     </div>
   );

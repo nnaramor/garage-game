@@ -4,7 +4,9 @@ import { onHeroChat } from '../bots/runtime';
 import { makeRng } from '../engine/rng';
 import { HERO, type GameController } from '../game/controller';
 import type { BanterEvent, BanterLine, Bucket, Profile } from '../profiles/types';
-import { GENERIC, HERO_BOUNTY, HERO_LINES, LEAK, MISUSES, PILE_ON, type Misuse, type QuickChat } from './lines';
+import { HERO_BOUNTY, HERO_LINES, LEAK, MISUSES, PILE_ON, type Misuse, type QuickChat } from './lines';
+import { BOARD, STOCK, type Tone } from './stock';
+import { rankOf, suitOf, type Card } from '../engine/cards';
 
 /** Did you just win a 7-2 bounty, pay one, or neither? Looks at the hand just finished, else the one before. */
 export function bountyContext(game: GameController): { kind: 'won' | 'paid' | 'none'; winners: string[] } {
@@ -43,16 +45,59 @@ export class BanterEngine {
     return xs.length ? xs[Math.floor(this.rand() * xs.length)] : null;
   }
 
-  /** A line for this event: the player's own lines (filtered by state and hand), or the stock lines. */
+  /** Lines said recently, oldest first: nobody repeats one of these while there's anything else to say. */
+  private recent: string[] = [];
+
+  /** Picks a line, skipping anything said lately, and remembers it. */
+  private fresh(xs: string[]): string | null {
+    if (!xs.length) return null;
+    const unused = xs.filter((t) => !this.recent.includes(t));
+    const t = this.pickFrom(unused.length ? unused : xs)!;
+    this.recent.push(t);
+    if (this.recent.length > 80) this.recent.shift();
+    return t;
+  }
+
+  /** The voices a player's stock lines can come in. */
+  private tones(p: Profile, stateId: string | null): Set<Tone> {
+    const t = new Set<Tone>();
+    const c = p.chattiness ?? 0.4;
+    if (c < 0.3) t.add('terse');
+    if (c >= 0.6) t.add('loud');
+    const state = p.states.find((x) => x.id === stateId);
+    if (p.sliders.tilt.value >= 7 || (state && /tilt|steam|mad|angry|grump/i.test(state.name))) t.add('grump');
+    if ((p.banter.correctTerm ?? []).length) t.add('nerd');
+    if (p.sliders.skill.value <= 3) t.add('green');
+    return t;
+  }
+
+  /** Stock lines that fit this player's voice. Quiet players only get short lines. */
+  private stockFor(p: Profile, event: BanterEvent, stateId: string | null): string[] {
+    const tones = this.tones(p, stateId);
+    const terse = tones.has('terse');
+    return (STOCK[event] ?? [])
+      .filter((l) => (l.tone ? tones.has(l.tone) : !terse || l.text.length <= 26))
+      .map((l) => l.text);
+  }
+
+  /**
+   * A line for this event. A state-specific line always wins (that's what makes banter a tell). Otherwise the
+   * player's own lines, with stock lines in their voice mixed in, more often when their own list is short.
+   */
   line(p: Profile, event: BanterEvent, stateId: string | null, bucket?: Bucket, generic = true): string | null {
     const own = (p.banter[event] ?? []).filter(
       (l: BanterLine) => (!l.state || l.state === stateId) && (!l.buckets || (bucket !== undefined && l.buckets.includes(bucket))),
     );
-    // Prefer state-specific lines when there are any: that's what makes banter a tell.
-    const stateLines = own.filter((l) => l.state === stateId);
-    const pool = stateLines.length ? stateLines : own;
-    if (pool.length) return this.pickFrom(pool)!.text;
-    return generic ? this.pickFrom(GENERIC[event] ?? []) : null;
+    const stateLines = own.filter((l) => l.state && l.state === stateId);
+    if (stateLines.length) return this.fresh(stateLines.map((l) => l.text));
+    const mine = own.map((l) => l.text);
+    const stock = generic ? this.stockFor(p, event, stateId) : [];
+    if (!mine.length) return this.fresh(stock);
+    if (!stock.length) return this.fresh(mine);
+    // Prefer their own words; once those have all been said lately, lean on the stock lines.
+    const unusedMine = mine.filter((t) => !this.recent.includes(t)).length;
+    const ownShare = !unusedMine ? 0.25 : mine.length >= 10 ? 0.85 : mine.length >= 4 ? 0.72 : 0.6;
+    return this.fresh(this.rand() < ownShare ? mine : stock);
   }
 
   private say(playerId: string, text: string | null, extra: Partial<Said> = {}): Said[] {
@@ -93,7 +138,7 @@ export class BanterEngine {
     if (d.action.type === 'raise' && d.street !== 'preflop' && d.bucket) {
       // Low-skill players' words give their hand away. Skilled players don't talk about their hand.
       const leakChance = skill <= 4 ? 0.35 : skill <= 6 ? 0.1 : 0;
-      if (this.rand() < leakChance) out = this.say(d.playerId, this.line(p, 'betting', state, d.bucket, false) ?? this.pickFrom(LEAK[d.bucket] ?? []));
+      if (this.rand() < leakChance) out = this.say(d.playerId, this.line(p, 'betting', state, d.bucket, false) ?? this.fresh(LEAK[d.bucket] ?? []));
       // Needling you, mostly when tilted or when you look like you're drawing.
       else if (heroIn && this.rand() < 0.18 * this.talk(game, d.playerId)) out = this.say(d.playerId, this.line(p, 'needleHero', state));
     } else if (d.action.type === 'fold' && d.facing && d.street !== 'preflop' && this.rand() < 0.3 * this.talk(game, d.playerId)) {
@@ -101,10 +146,53 @@ export class BanterEngine {
     } else if (state && (p.banter.idle ?? []).some((l) => l.state === state) && this.rand() < 0.15) {
       out = this.say(d.playerId, this.line(p, 'idle', state, undefined, false));
     } else if (this.rand() < 0.04 * this.talk(game, d.playerId) ** 1.5) {
-      // Random table chatter, mostly from the talkers.
+      // Random table chatter, mostly from the talkers; sometimes somebody answers.
       out = this.say(d.playerId, this.line(p, 'idle', state));
+      out.push(...this.reply(game, d.playerId, out));
+    }
+    // A big all-in gets a reaction from somebody watching.
+    const actor = h.players[d.idx];
+    if (actor.allIn && d.action.type !== 'fold' && actor.total >= 20 * h.cfg.bb && this.rand() < 0.45) {
+      out.push(...this.spectator(game, (id) => 0.5 * this.talk(game, id), 'allInReact', [d.playerId]));
     }
     return this.mark(game, out);
+  }
+
+  /** Someone not in the hand says something. */
+  private spectator(game: GameController, chance: (id: string) => number, event: BanterEvent, exclude: string[] = []): Said[] {
+    const h = game.hand;
+    if (!h) return [];
+    const watching = h.players.filter((x) => x.folded && x.playerId !== HERO && !exclude.includes(x.playerId) && this.quietEnough(game, x.playerId)).map((x) => x.playerId);
+    const pick = this.pickWeighted(watching, chance);
+    return pick ? this.say(pick, this.line(game.profiles.get(pick)!, event, this.stateOf(game, pick))) : [];
+  }
+
+  /** Now and then, somebody answers table chatter. */
+  private reply(game: GameController, speaker: string, said: Said[]): Said[] {
+    if (!said.length || this.rand() > 0.3) return [];
+    const others = [...game.profiles.keys()].filter((id) => id !== speaker && game.session.seatOf(id) && this.quietEnough(game, id));
+    const pick = this.pickWeighted(others, (id) => 0.35 * this.talk(game, id));
+    return pick ? this.say(pick, this.line(game.profiles.get(pick)!, 'chatReply', this.stateOf(game, pick))) : [];
+  }
+
+  /** A new street: someone who folded comments on the board. Players in the hand stay quiet (no free tells). */
+  onStreet(game: GameController): Said[] {
+    const h = game.hand;
+    if (!h || h.board.length < 3) return [];
+    const texture = boardTexture(h.board);
+    const watching = h.players.filter((x) => x.folded && x.playerId !== HERO && this.quietEnough(game, x.playerId)).map((x) => x.playerId);
+    const pick = this.pickWeighted(watching, (id) => 0.07 * this.talk(game, id));
+    if (!pick) return [];
+    const p = game.profiles.get(pick)!;
+    const own = this.line(p, 'boardReact', this.stateOf(game, pick), undefined, false);
+    const text = own && this.rand() < 0.6 ? own : this.fresh([...BOARD[texture], ...(texture === 'any' ? [] : BOARD.any)]);
+    return this.mark(game, this.say(pick, text));
+  }
+
+  /** You shoved: the table notices. */
+  onHeroAllIn(game: GameController): Said[] {
+    if (this.rand() > 0.5) return [];
+    return this.mark(game, this.spectator(game, (id) => 0.5 * this.talk(game, id), 'allInReact'));
   }
 
   /** When the hand ends: winners, big losers, 7-2, called bluffs. */
@@ -143,6 +231,12 @@ export class BanterEngine {
           out.push(...this.say(name(caller), this.line(game.profiles.get(name(caller))!, 'beingBluffed', this.stateOf(game, name(caller)))));
         }
       }
+      // You took down a big one: somebody has something to say about it.
+      if (hi >= 0 && r.net[hi] >= 10 * bb && this.rand() < 0.5) {
+        const others = h.players.filter((x) => x.playerId !== HERO).map((x) => x.playerId);
+        const pick = this.pickWeighted(others, (id) => 0.3 * this.talk(game, id));
+        if (pick) out.push(...this.say(pick, this.line(game.profiles.get(pick)!, 'heroWon', this.stateOf(game, pick))));
+      }
     }
     return this.mark(game, dedupe(out));
   }
@@ -157,7 +251,10 @@ export class BanterEngine {
     if (!out.length) {
       const seated = [...game.profiles.keys()].filter((id) => game.session.seatOf(id));
       const pick = this.pickWeighted(seated, (id) => 0.05 * this.talk(game, id) ** 1.5);
-      if (pick) out.push(...this.say(pick, this.line(game.profiles.get(pick)!, 'idle', this.stateOf(game, pick))));
+      if (pick) {
+        out.push(...this.say(pick, this.line(game.profiles.get(pick)!, 'idle', this.stateOf(game, pick))));
+        out.push(...this.reply(game, pick, out));
+      }
     }
     return this.mark(game, out);
   }
@@ -192,7 +289,7 @@ export class BanterEngine {
       if (sticklers.length && this.rand() < 0.6) {
         const others = bots.filter((id) => !sticklers.includes(id));
         const o = this.pickFrom(others);
-        if (o) replies.push(...this.say(o, this.pickFrom(PILE_ON)));
+        if (o) replies.push(...this.say(o, this.fresh(PILE_ON)));
       }
       if (!sticklers.length) {
         const o = this.pickFrom(bots);
@@ -202,20 +299,20 @@ export class BanterEngine {
       const ctx = bountyContext(game);
       if (ctx.kind === 'won') {
         // You collect; they grumble about paying.
-        heroText = this.pickFrom(HERO_BOUNTY.won);
+        heroText = this.fresh(HERO_BOUNTY.won);
         for (const id of [...bots].sort(() => this.rand() - 0.5).slice(0, this.rand() < 0.5 ? 1 : 2)) {
           replies.push(...this.say(id, this.line(game.profiles.get(id)!, 'otherSevenDeuce', this.stateOf(game, id))));
         }
       } else {
         // You pay up with a groan; the winner rubs it in, and maybe someone else who paid commiserates.
-        heroText = this.pickFrom(HERO_BOUNTY.paid);
+        heroText = this.fresh(HERO_BOUNTY.paid);
         const winner = ctx.winners.find((id) => id !== HERO && game.profiles.has(id));
         if (winner) replies.push(...this.say(winner, this.line(game.profiles.get(winner)!, 'collectBounty', this.stateOf(game, winner))));
         const other = this.pickFrom(bots.filter((id) => !ctx.winners.includes(id)));
         if (other && this.rand() < 0.5) replies.push(...this.say(other, this.line(game.profiles.get(other)!, 'otherSevenDeuce', this.stateOf(game, other))));
       }
     } else {
-      heroText = this.pickFrom(HERO_LINES[chat]);
+      heroText = this.fresh(HERO_LINES[chat]);
       const event: BanterEvent = chat === 'needle' ? 'reactNeedle' : chat === 'compliment' ? 'reactCompliment' : chat === 'groan' ? 'reactGroan' : 'reactBrag';
       // Whoever you're most likely talking to: the last bettor, else someone still in the hand.
       const target = h && h.lastAggressor >= 0 && h.players[h.lastAggressor].playerId !== HERO ? h.players[h.lastAggressor].playerId : this.pickFrom(bots);
@@ -251,4 +348,19 @@ export class BanterEngine {
 function dedupe(xs: Said[]): Said[] {
   const seen = new Set<string>();
   return xs.filter((s) => (seen.has(s.playerId) ? false : (seen.add(s.playerId), true)));
+}
+
+/** What a board looks like, for the players watching. */
+export function boardTexture(board: Card[]): keyof typeof BOARD {
+  const suits = board.map(suitOf);
+  const ranks = board.map(rankOf);
+  const top = rankOf(board[board.length - 1]);
+  if (board.length === 3 && suits.every((x) => x === suits[0])) return 'monotone';
+  // On the flop, all three cards are new; after that, just the last one.
+  const fresh = board.length === 3 ? ranks : [top];
+  if (fresh.some((x) => ranks.filter((r) => r === x).length > 1)) return 'paired';
+  if (fresh.includes(12)) return 'ace';
+  if (board.length === 3 && ranks.every((r) => r <= 5)) return 'low';
+  if (board.length === 3 && ranks.every((r) => r >= 8)) return 'broadway';
+  return 'any';
 }

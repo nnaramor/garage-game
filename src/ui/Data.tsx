@@ -38,9 +38,9 @@ export function Data() {
         <p className="mt-1 text-sm leading-5 text-muted">A table pack adds new players and new banter lines; your edits to existing players are kept. A backup replaces everything.</p>
         <input ref={input} type="file" accept="application/json,.json" className="hidden" onChange={(e) => void onFile(e.target.files?.[0])} />
         <Btn className="mt-3 w-full" onClick={() => input.current?.click()}>Choose a file</Btn>
-        {msg && <p role="status" className={`mt-3 text-sm ${msg.ok ? 'text-[#7fe0a8]' : 'text-[#ff9d90]'}`}>{msg.text}</p>}
+        {msg && <p role="status" className={`mt-3 text-sm ${msg.ok ? 'text-win' : 'text-loss'}`}>{msg.text}</p>}
       </section>
-      <p className="text-xs leading-5 text-[#8fa198]">
+      <p className="text-xs leading-5 text-faint">
         Everything stays on this device. Nothing is sent anywhere. Storage is {persisted ? 'marked as protected' : 'not protected yet (add the app to your home screen to help)'}.
       </p>
     </Screen>

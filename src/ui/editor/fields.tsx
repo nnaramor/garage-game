@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 
 export function Section({ title, children, aside }: { title: string; children: ReactNode; aside?: ReactNode }) {
   return (
-    <section className="rounded-2xl border border-[#22302a] bg-surface p-4">
+    <section className="rounded-2xl border border-raised-2 bg-surface p-4">
       <div className="mb-2 flex items-center justify-between">
         <h2 className="font-display text-xs tracking-[.1em] text-gold">{title}</h2>
         {aside}
@@ -31,7 +31,7 @@ export function Chips<T extends string>({ options, value, set, label }: { option
           role="radio"
           aria-checked={value === id}
           onClick={() => set(id)}
-          className={`min-h-9 rounded-full border px-3 text-sm ${value === id ? 'border-gold bg-[#2a2312] text-gold' : 'border-line bg-raised'}`}
+          className={`min-h-9 rounded-full border px-3 text-sm ${value === id ? 'border-gold bg-gold-tint text-gold' : 'border-line bg-raised'}`}
         >
           {name}
         </button>
@@ -61,9 +61,9 @@ export function Toggle({ label, help, on, set }: { label: string; help?: string;
         <span className="block text-sm">{label}</span>
         {help && <span className="block text-xs text-muted">{help}</span>}
       </span>
-      <input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} className="h-6 w-6 shrink-0 accent-[#e8b64c]" />
+      <input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} className="h-6 w-6 shrink-0 accent-gold" />
     </label>
   );
 }
 
-export const removeBtn = 'h-9 shrink-0 rounded-full border border-[#7a3c35] px-3 text-xs text-[#ff9d90]';
+export const removeBtn = 'h-9 shrink-0 rounded-full border border-loss-line px-3 text-xs text-loss';

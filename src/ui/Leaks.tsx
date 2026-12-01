@@ -41,7 +41,7 @@ export function Leaks() {
         <ol className="flex flex-col gap-2">
           {leaks.map((l) => (
             <li key={l.text} className="rounded-xl border border-line bg-surface p-3">
-              <div className="mb-2 h-1.5 rounded bg-[#2a3833]"><div className="h-1.5 rounded bg-[#ff9d90]" style={{ width: `${(l.severity / max) * 100}%` }} /></div>
+              <div className="mb-2 h-1.5 rounded bg-raised-3"><div className="h-1.5 rounded bg-loss" style={{ width: `${(l.severity / max) * 100}%` }} /></div>
               <p className="text-sm leading-5">{l.text}</p>
               {l.fix && <p className="mt-1 text-xs text-gold">{l.fix}</p>}
             </li>

@@ -49,6 +49,13 @@ tests/        Vitest
    - Hand history: filters (opponent, your position, won/lost, 7-2, missed checkpoint) and step-through replay with every card revealable.
    - Leak report: weakest skills, misses by board texture, which way you lean on outs, pot odds and equity, per-player range-read bias (e.g. overestimating bluffs) and mood misreads, and bad calls vs. bad folds across sessions.
 
+7. Garage polish, chips, table talk, instant feedback — done.
+   - Look: a garage palette (sealed-concrete background, pegboard sign, plywood-railed moss felt, tape-measure yellow, Carolina blue calls, rust-orange raises, masking-tape labels in marker). Buttons press down. Checkboxes are toggles. Respects reduced motion. No rubber-band scrolling, no tap flash, no iOS input zoom.
+   - The table never resizes mid-hand: the action panel has a fixed height (shorter on short phones), and quick chat, the pegged note and feedback float over the table instead of pushing it.
+   - Chips: bets and the pot are drawn as chip piles ($1 white, $5 red, $25 green, $100 black, $500 plum). Bets slide into the pot when a street ends; the pot slides to the winner.
+   - Table talk: ~950 stock lines (up from ~95), tagged by voice (terse, loud, grump, nerd, green) so quiet players only say short things. Nobody repeats a line while unused ones remain. Players' own lines are mixed with stock lines in their voice, more when their own list is short; state lines always win (they're tells). New moments: someone goes all-in, the board comes (only players who folded comment, so no free tells), you win a big pot, someone answers table chatter.
+   - Instant feedback (Read-check and Open modes, on by default, toggle in the menu): a one-line verdict the moment you act, and the hand's verdicts listed in the end-of-hand summary. Before the flop it uses the opening-range drill's standard by position (tighter against a raise, wider against loose raisers). After the flop, facing a bet, it uses the checkpoint rule (equity against the profiles' ranges vs. the price). Betting first: value vs. bluff by equity, bet size, and who you're up against (bluffing a calling station is called out by name). The range math runs while you think, so acting stays instant.
+
 `scripts/profile-report.ts` simulates the bots and prints how each profile actually plays (VPIP, PFR, aggression, win rate).
 
 ## Privacy: the table pack

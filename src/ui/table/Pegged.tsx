@@ -10,9 +10,9 @@ export function Pegged({ game, tick }: { game: GameController; tick: number }) {
   const names = who.map((id) => game.nameOf(id));
   const text = names.length === 1 ? `${names[0]} has you pegged as a draw-chaser` : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]} have you pegged as a draw-chaser`;
   return (
-    <div className="mx-auto mt-1 flex max-w-[92%] shrink-0 items-center gap-1.5 rounded-full border border-[#6e5a26] bg-[#2a2312] py-1 pl-3 pr-1">
-      <span className="text-xs text-[#f0cb6a]">{text}</span>
-      <button aria-label="Dismiss" onClick={() => setDismissed([...dismissed, ...who])} className="h-7 w-7 rounded-full bg-[#3a301a] text-[#f0cb6a]">×</button>
+    <div className="pop-in mx-auto mt-1 flex max-w-[92%] shrink-0 items-center gap-1.5 rounded-full border border-gold-line bg-gold-tint/95 py-1 pl-3 pr-1 shadow-[0_4px_12px_rgba(0,0,0,.4)]">
+      <span className="text-xs text-gold-soft">{text}</span>
+      <button aria-label="Dismiss" onClick={() => setDismissed([...dismissed, ...who])} className="h-7 w-7 rounded-full bg-gold-tint-2 text-gold-soft">×</button>
     </div>
   );
 }

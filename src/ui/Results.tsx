@@ -17,14 +17,14 @@ export function Results() {
 
   return (
     <Screen title="Session results" kicker={`${record.hands} HANDS`} back={() => go('home')}>
-      <ol className="flex flex-col divide-y divide-[#22302a] rounded-xl border border-line bg-surface">
+      <ol className="flex flex-col divide-y divide-raised-2 rounded-xl border border-line bg-surface">
         {rows.map(([id, net]) => (
-          <li key={id} className={`flex min-h-12 items-center justify-between px-3 ${id === HERO ? 'bg-[#1a2320]' : ''}`}>
+          <li key={id} className={`flex min-h-12 items-center justify-between px-3 ${id === HERO ? 'bg-raised' : ''}`}>
             <span className="font-semibold">{game.nameOf(id)}</span>
             <span className="flex items-center gap-3 text-sm text-muted">
               {record.rebuys[id] ? <span>{record.rebuys[id]} rebuy{record.rebuys[id] > 1 ? 's' : ''}</span> : null}
               {record.sevenDeuceWins[id] ? <span className="text-gold">7-2 ×{record.sevenDeuceWins[id]}</span> : null}
-              <span className={`w-16 text-right font-display text-base font-semibold ${net >= 0 ? 'text-[#7fe0a8]' : 'text-[#ff9d90]'}`}>{signed(net)}</span>
+              <span className={`w-16 text-right font-display text-base font-semibold ${net >= 0 ? 'text-win' : 'text-loss'}`}>{signed(net)}</span>
             </span>
           </li>
         ))}
@@ -35,7 +35,7 @@ export function Results() {
       <Assessment record={record} game={game} />
 
       {game.corrections > 0 && (
-        <p className="rounded-xl border border-[#6e5a26] bg-[#2a2312] px-3 py-2 text-sm text-[#f0cb6a]">Rules corrections tonight: {game.corrections}. Worth it.</p>
+        <p className="rounded-xl border border-gold-line bg-gold-tint px-3 py-2 text-sm text-gold-soft">Rules corrections tonight: {game.corrections}. Worth it.</p>
       )}
 
       <section>
@@ -99,6 +99,6 @@ function KeepNeighbor({ profile, real }: { profile: Profile; real: SliderValues 
     setKept(true);
   };
   return kept
-    ? <p className="mt-2 text-sm text-[#7fe0a8]">Saved to your players.</p>
+    ? <p className="mt-2 text-sm text-win">Saved to your players.</p>
     : <button onClick={() => void keep()} className="mt-2 min-h-10 rounded-full border border-gold px-3 text-sm font-semibold text-gold">Keep this player</button>;
 }

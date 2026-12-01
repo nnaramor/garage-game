@@ -17,6 +17,10 @@ const EVENTS: [BanterEvent, string][] = [
   ['reactNeedle', 'You needle them'],
   ['reactCompliment', 'You compliment them'],
   ['otherWon', 'Someone else wins'],
+  ['heroWon', 'You win a big pot'],
+  ['allInReact', 'Someone goes all-in'],
+  ['boardReact', 'Comments on the board'],
+  ['chatReply', 'Answers table chatter'],
   ['reactGroan', 'You groan'],
   ['reactBrag', 'You brag about 7-2'],
   ['correctTerm', 'Corrects your rules talk'],
@@ -67,7 +71,7 @@ export function BanterEditor({ banter, states, set, P }: { banter: Profile['bant
         <button
           disabled={!text.trim()}
           onClick={() => { setLines([...lines, { text: text.trim(), ...(stateTag ? { state: stateTag } : {}) }]); setText(''); }}
-          className="h-11 rounded-xl bg-gold font-display font-semibold text-[#1a1208] disabled:opacity-40"
+          className="h-11 rounded-xl bg-gold font-display font-semibold text-on-gold disabled:opacity-40"
         >
           Add line
         </button>

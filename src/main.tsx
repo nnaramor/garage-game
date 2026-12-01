@@ -6,6 +6,7 @@ import '@fontsource/inter/700.css';
 import '@fontsource/space-grotesk/500.css';
 import '@fontsource/space-grotesk/600.css';
 import '@fontsource/space-grotesk/700.css';
+import '@fontsource/permanent-marker/latin-400.css';
 import './index.css';
 import { App } from './ui/App';
 import { ErrorBoundary } from './ui/ErrorBoundary';

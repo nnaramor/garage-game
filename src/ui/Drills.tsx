@@ -119,7 +119,7 @@ function Run({ kinds, back }: { kinds: DrillKind[]; back: () => void }) {
     <Screen title={DRILLS.find((x) => x.kind === item.d.kind)!.name} kicker={`${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} · ${results.filter((r) => r.correct).length}/${results.length}${item.review ? ' · REVIEW' : ''}`} back={back}>
       <Question key={`${item.d.kind}:${item.d.seed}:${turn}`} d={item.d} tol={tol} locked={!!feedback} submit={submit} />
       {feedback && (
-        <div className={`rounded-xl border p-3 text-sm leading-5 ${feedback.correct ? 'border-[#2e6648] bg-[#12291d]' : 'border-[#7a3c35] bg-[#2a1614]'}`}>
+        <div className={`rounded-xl border p-3 text-sm leading-5 ${feedback.correct ? 'border-win-line bg-win-tint' : 'border-loss-line bg-loss-tint'}`}>
           <p className="font-display font-semibold">{feedback.correct ? 'Right.' : 'Not quite.'}</p>
           <p className="mt-1">{feedback.text}</p>
         </div>
@@ -184,7 +184,7 @@ function Question({ d, tol, locked, submit }: { d: DrillItem; tol: (s: Skill) =>
                 key={o}
                 disabled={locked}
                 onClick={() => submit(k === d.answer, `The nuts here is ${withA(d.options[d.answer])}. One way to hold it is shown below.`, o, d.options[d.answer], null)}
-                className={`min-h-12 rounded-xl border px-3 text-left ${locked && k === d.answer ? 'border-[#2e6648] bg-[#12291d]' : 'border-line bg-raised'}`}
+                className={`min-h-12 rounded-xl border px-3 text-left ${locked && k === d.answer ? 'border-win-line bg-win-tint' : 'border-line bg-raised'}`}
               >
                 {o}
               </button>
@@ -208,10 +208,10 @@ function Question({ d, tol, locked, submit }: { d: DrillItem; tol: (s: Skill) =>
                 disabled={locked}
                 aria-pressed={picked.includes(i)}
                 onClick={() => setPicked(picked.includes(i) ? picked.filter((x) => x !== i) : [...picked, i])}
-                className={`flex min-h-14 items-center gap-3 rounded-xl border px-3 ${picked.includes(i) ? 'border-gold bg-[#2a2312]' : 'border-line bg-raised'}`}
+                className={`flex min-h-14 items-center gap-3 rounded-xl border px-3 ${picked.includes(i) ? 'border-gold bg-gold-tint' : 'border-line bg-raised'}`}
               >
                 <span className="flex gap-1">{h.cards.map((c) => <CardFace key={c} c={c} size="sm" />)}</span>
-                {locked && <span className={`text-sm ${h.beats ? 'text-[#ff9d90]' : 'text-muted'}`}>{h.desc}{h.beats ? ': beats you' : ''}</span>}
+                {locked && <span className={`text-sm ${h.beats ? 'text-loss' : 'text-muted'}`}>{h.desc}{h.beats ? ': beats you' : ''}</span>}
               </button>
             ))}
           </div>
@@ -231,7 +231,7 @@ function Question({ d, tol, locked, submit }: { d: DrillItem; tol: (s: Skill) =>
             {RANGE_GROUPS.map((g) => (
               <button key={g} disabled={locked} onClick={() => setRange({ ...range, [g]: (range[g] + 1) % 4 })} className={`flex min-h-12 items-center justify-between rounded-xl border px-3 text-left ${range[g] ? 'border-raise' : 'border-line'} bg-raised`}>
                 <span className="font-display font-semibold">{GROUP_LABELS[g].name}</span>
-                <span className="flex gap-1.5">{[1, 2, 3].map((n) => <span key={n} className={`h-3 w-3 rounded-full border-[1.5px] ${range[g] >= n ? 'border-raise bg-raise' : 'border-[#6d8077]'}`} />)}</span>
+                <span className="flex gap-1.5">{[1, 2, 3].map((n) => <span key={n} className={`h-3 w-3 rounded-full border-[1.5px] ${range[g] >= n ? 'border-raise bg-raise' : 'border-faint-2'}`} />)}</span>
               </button>
             ))}
           </div>
@@ -282,10 +282,10 @@ const TIPS: Record<string, string> = {
 function PositionsLesson({ back, start }: { back: () => void; start: () => void }) {
   return (
     <Screen title="Positions" kicker="LESSON · 1 MIN" back={back}>
-      <p className="-mt-1 text-[15px] leading-6 text-[#cfd9d3]">Acting later is an advantage: you see what everyone else did before you decide. So the later your seat, the more hands you can play.</p>
+      <p className="-mt-1 text-[15px] leading-6 text-ink-soft">Acting later is an advantage: you see what everyone else did before you decide. So the later your seat, the more hands you can play.</p>
       <ul className="flex flex-col">
         {LESSON_SEATS.map((s) => (
-          <li key={s} className="grid grid-cols-[62px_1fr_48px] items-start gap-2.5 border-b border-[#22302a] py-2.5">
+          <li key={s} className="grid grid-cols-[62px_1fr_48px] items-start gap-2.5 border-b border-raised-2 py-2.5">
             <span className="justify-self-start"><PosChip label={s} /></span>
             <span>
               <span className="block text-sm font-semibold">{POSITION_NAMES[s]}</span>
@@ -295,7 +295,7 @@ function PositionsLesson({ back, start }: { back: () => void; start: () => void 
           </li>
         ))}
       </ul>
-      <p className="text-xs leading-4 text-[#8fa198]">The right column is roughly how many starting hands a solid player raises when everyone before has folded. At a limpy home game, tighten up a little in early seats: more people call behind you.</p>
+      <p className="text-xs leading-4 text-faint">The right column is roughly how many starting hands a solid player raises when everyone before has folded. At a limpy home game, tighten up a little in early seats: more people call behind you.</p>
       <Btn kind="primary" className="h-14" onClick={start}>Drill it: open or fold?</Btn>
     </Screen>
   );

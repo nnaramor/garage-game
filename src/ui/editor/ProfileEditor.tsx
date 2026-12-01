@@ -58,7 +58,7 @@ export function ProfileEditor() {
       <Section title="STATS">
         <p className="mb-2 text-xs text-muted">1 to 10, and how sure you are of each read. Less sure means {P.his} real play drifts further from it each session.</p>
         {SLIDER_KEYS.map((k) => (
-          <div key={k} className="border-b border-[#22302a] py-2.5 last:border-0">
+          <div key={k} className="border-b border-raised-2 py-2.5 last:border-0">
             <div className="flex items-center justify-between gap-2">
               <span>
                 <span className="block text-sm font-medium">{SLIDER_LABELS[k]}</span>

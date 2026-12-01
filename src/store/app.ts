@@ -24,6 +24,8 @@ export interface Settings {
   tableStyle: 'garage' | 'cardroom';
   checkpointFreq: CheckpointFreq;
   banter: boolean;
+  /** A one-line verdict right after each of your actions (Read-check and Open modes). */
+  instantFeedback: boolean;
   /** Your own read of your game, filled in once, to compare with what the app measures. */
   heroSelf: Record<string, number> | null;
 }
@@ -38,6 +40,7 @@ export const DEFAULT_SETTINGS: Settings = {
   tableStyle: 'garage',
   checkpointFreq: 'random',
   banter: true,
+  instantFeedback: true,
   heroSelf: null,
 };
 

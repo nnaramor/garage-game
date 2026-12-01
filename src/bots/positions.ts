@@ -24,3 +24,6 @@ export const POSITION_NAMES: Record<string, string> = {
   UTG: 'Under the gun', 'UTG+1': 'Under the gun +1', MP: 'Middle position', LJ: 'Lojack', HJ: 'Hijack',
   CO: 'Cutoff', BTN: 'Button', SB: 'Small blind', BB: 'Big blind',
 };
+
+/** A solid player's opening range: about 22% of hands on average, wider in late position. */
+export const SOLID_OPEN = (pos: string) => 0.22 * (OPEN_FACTOR[pos] ?? 1);

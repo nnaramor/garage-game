@@ -35,7 +35,7 @@ export function Assessment({ record, game }: { record: SessionRecord; game: Game
       <section className="rounded-xl border border-line bg-surface p-4">
         <h2 className="font-display text-xs tracking-[.1em] text-gold">HOW YOU PLAYED</h2>
         <p className="mt-2 text-sm text-muted">Reviewing every bet you faced after the flop…</p>
-        <div className="mt-2 h-2 rounded bg-[#2a3833]"><div className="h-2 rounded bg-gold transition-all" style={{ width: `${progress * 100}%` }} /></div>
+        <div className="mt-2 h-2 rounded bg-raised-3"><div className="h-2 rounded bg-gold transition-all" style={{ width: `${progress * 100}%` }} /></div>
       </section>
     );
   }
@@ -61,7 +61,7 @@ export function Assessment({ record, game }: { record: SessionRecord; game: Game
                 {d.worst.map((w) => (
                   <li key={w.handId + w.street} className="rounded-lg bg-raised p-2.5">
                     <p className="font-medium">Hand {w.handNo + 1}, {STREET(w.street)}: {w.bettor} bet, ${w.toCall} to call into ${w.pot}.</p>
-                    <p className="mt-0.5 text-[#cfd9d3]">{w.text} Cost about ${Math.max(1, Math.round(w.cost))} on average.</p>
+                    <p className="mt-0.5 text-ink-soft">{w.text} Cost about ${Math.max(1, Math.round(w.cost))} on average.</p>
                   </li>
                 ))}
               </ul>
@@ -75,7 +75,7 @@ export function Assessment({ record, game }: { record: SessionRecord; game: Game
           <h3 className="text-sm font-semibold">Your reads tonight (checkpoints)</h3>
           <ul className="mt-1 text-sm">
             {a.reads.map((r) => (
-              <li key={r.skill} className="flex justify-between border-b border-[#22302a] py-1.5 last:border-0">
+              <li key={r.skill} className="flex justify-between border-b border-raised-2 py-1.5 last:border-0">
                 <span>{SKILL_NAMES[r.skill]}</span>
                 <span className="font-display">{r.right} of {r.n}</span>
               </li>
@@ -92,11 +92,11 @@ export function Assessment({ record, game }: { record: SessionRecord; game: Game
             {a.trend.filter((t) => t.before !== null || t.now !== null).map((t) => {
               const delta = t.before !== null && t.now !== null ? t.now - t.before : null;
               return (
-                <tr key={t.label} className="border-b border-[#22302a] last:border-0">
+                <tr key={t.label} className="border-b border-raised-2 last:border-0">
                   <td className="py-1.5">{t.label}</td>
                   <td className="font-display">{pct(t.before)}</td>
                   <td className="font-display">{pct(t.now)}</td>
-                  <td className={`text-right font-display ${delta === null ? 'text-muted' : delta >= 0.1 ? 'text-[#7fe0a8]' : delta <= -0.1 ? 'text-[#ff9d90]' : 'text-muted'}`}>
+                  <td className={`text-right font-display ${delta === null ? 'text-muted' : delta >= 0.1 ? 'text-win' : delta <= -0.1 ? 'text-loss' : 'text-muted'}`}>
                     {delta === null ? '' : delta >= 0.1 ? '▲' : delta <= -0.1 ? '▼' : '–'}
                   </td>
                 </tr>
@@ -104,7 +104,7 @@ export function Assessment({ record, game }: { record: SessionRecord; game: Game
             })}
           </tbody>
         </table>
-        <p className="mt-1 text-xs text-[#8fa198]">"Before" is your last few sessions. Calls and folds are judged against each player's profile range, not against the cards they turned out to have.</p>
+        <p className="mt-1 text-xs text-faint">"Before" is your last few sessions. Calls and folds are judged against each player's profile range, not against the cards they turned out to have.</p>
       </div>
     </section>
   );

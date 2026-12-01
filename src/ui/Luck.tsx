@@ -43,16 +43,16 @@ export function Luck() {
                 </span>
               </div>
               <div className="mt-2 flex flex-col gap-1">
-                <div className="h-2 rounded bg-[#2a3833]"><div className="h-2 rounded bg-gold" style={{ width: `${(l.hits / max) * 100}%` }} /></div>
-                <div className="h-2 rounded bg-[#2a3833]"><div className="h-2 rounded bg-[#6d8077]" style={{ width: `${(l.expected / max) * 100}%` }} /></div>
+                <div className="h-2 rounded bg-raised-3"><div className="h-2 rounded bg-gold" style={{ width: `${(l.hits / max) * 100}%` }} /></div>
+                <div className="h-2 rounded bg-raised-3"><div className="h-2 rounded bg-faint-2" style={{ width: `${(l.expected / max) * 100}%` }} /></div>
               </div>
               <p className="mt-1 text-xs text-muted">{((100 * l.draws) / l.hands).toFixed(0)} draws per 100 hands · saw the river in {((100 * l.rivers) / l.hands).toFixed(0)}% of hands</p>
             </button>
-            {open === l.playerId && <p className="mt-2 border-t border-[#22302a] pt-2 text-sm leading-5">{luckVerdict(l, nameOf(l.playerId), tableRate, allProfiles.find((p) => p.id === l.playerId)?.gender)}</p>}
+            {open === l.playerId && <p className="mt-2 border-t border-raised-2 pt-2 text-sm leading-5">{luckVerdict(l, nameOf(l.playerId), tableRate, allProfiles.find((p) => p.id === l.playerId)?.gender)}</p>}
           </li>
         ))}
       </ul>
-      <p className="text-xs text-[#8fa198]"><span className="inline-block h-2 w-3 rounded-sm bg-gold" /> draws completed · <span className="inline-block h-2 w-3 rounded-sm bg-[#6d8077]" /> what the odds say</p>
+      <p className="text-xs text-faint"><span className="inline-block h-2 w-3 rounded-sm bg-gold" /> draws completed · <span className="inline-block h-2 w-3 rounded-sm bg-faint-2" /> what the odds say</p>
     </Screen>
   );
 }

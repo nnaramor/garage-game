@@ -20,7 +20,7 @@ function Sheet({ children, tall }: { children: React.ReactNode; tall?: boolean }
         aria-modal="true"
         className={`mx-auto flex w-full max-w-[520px] flex-col gap-3.5 overflow-y-auto rounded-t-[20px] border-t border-line bg-surface px-4 pb-[max(20px,env(safe-area-inset-bottom))] pt-2.5 ${tall ? 'max-h-[92dvh]' : 'max-h-[80dvh]'}`}
       >
-        <div className="mx-auto h-1 w-10 shrink-0 rounded bg-[#3a4a43]" />
+        <div className="mx-auto h-1 w-10 shrink-0 rounded bg-line-strong" />
         {children}
       </section>
     </div>
@@ -36,7 +36,7 @@ export function Stepper({ value, set, min, max, unit = '', step = 1 }: { value: 
         <button aria-label="More" onClick={() => set(Math.min(max, value + step))} className="h-14 w-14 rounded-full border border-line bg-raised text-2xl">+</button>
       </div>
       {max > 25 && (
-        <input type="range" min={min} max={max} value={value} onChange={(e) => set(Number(e.target.value))} aria-label="Value" className="h-8 w-full accent-[#e8b64c]" />
+        <input type="range" min={min} max={max} value={value} onChange={(e) => set(Number(e.target.value))} aria-label="Value" className="h-8 w-full accent-gold" />
       )}
     </div>
   );
@@ -78,7 +78,7 @@ export function AskSheet({ t, skills, stats, onDone }: { t: CheckpointTruth; ski
     <Sheet>
       <div className="flex items-center justify-between">
         <span className="font-display text-[13px] font-semibold tracking-[.08em] text-gold">CHECKPOINT · {k + 1} OF {skills.length}</span>
-        <span className={`font-display text-sm ${st.speedCounts && elapsed > st.targetS ? 'text-[#ff9d90]' : 'text-muted'}`}>
+        <span className={`font-display text-sm ${st.speedCounts && elapsed > st.targetS ? 'text-loss' : 'text-muted'}`}>
           {elapsed.toFixed(0)}s{st.speedCounts ? ` / ${st.targetS}s` : ''}
         </span>
       </div>
@@ -121,7 +121,7 @@ export function AskSheet({ t, skills, stats, onDone }: { t: CheckpointTruth; ski
                   <span className="block text-xs text-muted">{GROUP_LABELS[g].desc}</span>
                 </span>
                 <span className="flex gap-1.5" aria-label={`weight ${range[g]} of 3`}>
-                  {[1, 2, 3].map((n) => <span key={n} className={`h-3 w-3 rounded-full border-[1.5px] ${range[g] >= n ? 'border-raise bg-raise' : 'border-[#6d8077]'}`} />)}
+                  {[1, 2, 3].map((n) => <span key={n} className={`h-3 w-3 rounded-full border-[1.5px] ${range[g] >= n ? 'border-raise bg-raise' : 'border-faint-2'}`} />)}
                 </span>
               </button>
             ))}
@@ -136,7 +136,7 @@ export function AskSheet({ t, skills, stats, onDone }: { t: CheckpointTruth; ski
           />
           <div className="grid grid-cols-2 gap-2">
             {t.playerOptions.map((o) => (
-              <button key={o.id} onClick={() => setPick(o.id)} aria-pressed={pick === o.id} className={`min-h-14 rounded-xl border font-display font-semibold ${pick === o.id ? 'border-gold bg-[#2a2312] text-gold' : 'border-line bg-raised'}`}>
+              <button key={o.id} onClick={() => setPick(o.id)} aria-pressed={pick === o.id} className={`min-h-14 rounded-xl border font-display font-semibold ${pick === o.id ? 'border-gold bg-gold-tint text-gold' : 'border-line bg-raised'}`}>
                 {o.name}
               </button>
             ))}
@@ -169,13 +169,13 @@ export function Bars({ mine, truth }: { mine: Record<RangeGroup, number>; truth:
         <div key={g} className="grid grid-cols-[70px_1fr_40px] items-center gap-2 text-xs">
           <span className="text-muted">{GROUP_LABELS[g].name}</span>
           <span className="flex flex-col gap-0.5">
-            <span className="h-2 rounded-sm bg-[#6d8077]" style={{ width: `${Math.max(2, mine[g] * 100)}%` }} />
+            <span className="h-2 rounded-sm bg-faint-2" style={{ width: `${Math.max(2, mine[g] * 100)}%` }} />
             <span className="h-2 rounded-sm bg-gold" style={{ width: `${Math.max(2, truth[g] * 100)}%` }} />
           </span>
           <span className="text-right font-display">{pctText(truth[g])}</span>
         </div>
       ))}
-      <p className="text-[11px] text-[#8fa198]"><span className="inline-block h-2 w-3 rounded-sm bg-[#6d8077]" /> your read · <span className="inline-block h-2 w-3 rounded-sm bg-gold" /> the profile's range</p>
+      <p className="text-[11px] text-faint"><span className="inline-block h-2 w-3 rounded-sm bg-faint-2" /> your read · <span className="inline-block h-2 w-3 rounded-sm bg-gold" /> the profile's range</p>
     </div>
   );
 }
@@ -220,13 +220,13 @@ export function RevealSheet({ t, asked, grades, coaching, decision, stats, onClo
           const st = stats[g.skill];
           const fast = st.speedCounts && a.ms / 1000 <= st.targetS;
           return (
-            <li key={g.skill} className="border-b border-[#22302a] py-2.5 last:border-0">
+            <li key={g.skill} className="border-b border-raised-2 py-2.5 last:border-0">
               <div className="grid grid-cols-[22px_1fr_auto] items-center gap-2.5">
-                <span className={`font-bold ${g.correct ? 'text-[#7fe0a8]' : 'text-[#ff9d90]'}`} aria-label={g.correct ? 'right' : 'off'}>{g.correct ? '✓' : '✗'}</span>
+                <span className={`font-bold ${g.correct ? 'text-win' : 'text-loss'}`} aria-label={g.correct ? 'right' : 'off'}>{g.correct ? '✓' : '✗'}</span>
                 <span className="text-sm font-medium">{SKILL_NAMES[g.skill]}</span>
                 <span className="text-right font-display text-[13px] text-muted">
                   {g.skill === 'range' ? '' : `You ${g.answerText} · actual ${g.truthText}`}
-                  {st.speedCounts && <span className={`ml-2 ${fast ? 'text-[#7fe0a8]' : 'text-[#ff9d90]'}`}>{(a.ms / 1000).toFixed(1)}s</span>}
+                  {st.speedCounts && <span className={`ml-2 ${fast ? 'text-win' : 'text-loss'}`}>{(a.ms / 1000).toFixed(1)}s</span>}
                 </span>
               </div>
               {g.skill === 'range' && <div className="mt-2 pl-8"><Bars mine={normalizeRange(a.answer as RangeAnswer)} truth={t.range.groups} /></div>}
@@ -236,7 +236,7 @@ export function RevealSheet({ t, asked, grades, coaching, decision, stats, onClo
         {decision && decision.correct !== null && (
           <li className="py-2.5">
             <div className="grid grid-cols-[22px_1fr] items-center gap-2.5">
-              <span className={`font-bold ${decision.correct ? 'text-[#7fe0a8]' : 'text-[#ff9d90]'}`}>{decision.correct ? '✓' : '✗'}</span>
+              <span className={`font-bold ${decision.correct ? 'text-win' : 'text-loss'}`}>{decision.correct ? '✓' : '✗'}</span>
               <span className="text-sm font-medium">Your decision</span>
             </div>
           </li>
@@ -249,7 +249,7 @@ export function RevealSheet({ t, asked, grades, coaching, decision, stats, onClo
         {grid ? 'Hide' : 'Show'} {t.villainName}'s range grid
       </button>
       {grid && <RangeGrid weights={t.range.weights} />}
-      <p className="text-xs text-[#8fa198]">You'll see {t.villainName}'s actual cards when the hand is over.</p>
+      <p className="text-xs text-faint">You'll see {t.villainName}'s actual cards when the hand is over.</p>
       <Btn kind="primary" className="h-14 shrink-0" onClick={onClose}>Play on</Btn>
     </Sheet>
   );

@@ -5,7 +5,7 @@ import { makeRng, shuffle, type Rng } from '../engine/rng';
 import { drawOuts } from '../equity/outs';
 import { CLASS_COMBOS, classLabel, COMBOS } from '../equity/combos';
 import { inferRange, RANGE_GROUPS, type RangeGroup } from '../bots/inverse';
-import { positionLabels, OPEN_FACTOR, POSITION_NAMES } from '../bots/positions';
+import { positionLabels, POSITION_NAMES, SOLID_OPEN } from '../bots/positions';
 import { percentiles } from '../bots/preflopOrder';
 import { DEFAULT_STYLE } from '../bots/style';
 import { readSliders, describeOuts } from '../training/checkpoint';
@@ -129,8 +129,7 @@ function rangeItem(seed: number, profiles: Profile[]): DrillItem | null {
   return null;
 }
 
-/** A solid player's opening range: about 22% of hands on average, wider in late position. */
-export const SOLID_OPEN = (pos: string) => 0.22 * OPEN_FACTOR[pos];
+export { SOLID_OPEN };
 const OPEN_SEATS = ['UTG', 'UTG+1', 'MP', 'LJ', 'HJ', 'CO', 'BTN', 'SB'];
 
 function openingItem(seed: number): DrillItem {

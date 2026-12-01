@@ -48,10 +48,10 @@ matching version.
 - `src/profiles/` profile types, placeholder players, neighbors, editing + history, real-hand log.
 - `src/game/controller.ts` runs a session: seating, bot turns, states, reads, hand records.
 - `src/training/` checkpoints (questions, grading, skill levels, tolerances), session assessment,
-  leak report. `src/coach/` template coaching and end-of-hand summaries.
-- `src/banter/` table talk: lines by event/state, talkativeness, hero quick chat, rules corrections.
+  leak report. `src/coach/` template coaching, end-of-hand summaries, and instant per-action feedback (`instant.ts`).
+- `src/banter/` table talk: stock lines by event and voice (`stock.ts`), no-repeat memory, talkativeness, hero quick chat, rules corrections.
 - `src/drills/`, `src/history/`, `src/hero/` (hero stats, luck ledger, mirror bot), `src/bankroll/`.
-- `src/ui/` screens; `src/ui/table/` the table screen's pieces. `src/store/app.ts` Zustand store.
+- `src/ui/` screens; `src/ui/table/` the table screen's pieces (chip piles in `Chips.tsx`). Colors are tokens in `src/index.css`; use them, not raw hex. `src/store/app.ts` Zustand store.
 - `src/db/` Dexie schema (versioned), backup/export, table-pack import (merges into existing
   players: adds new players and lines, keeps the owner's edits; `banterReplace` swaps a player's lines).
 - `docs/PLAN.md` decisions and phase history.

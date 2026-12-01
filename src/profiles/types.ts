@@ -98,7 +98,15 @@ export type BanterEvent =
   /** Someone else won a pot. */
   | 'otherWon'
   /** You paid this player's 7-2 bounty and grumbled about it. */
-  | 'collectBounty';
+  | 'collectBounty'
+  /** You won a big pot. */
+  | 'heroWon'
+  /** Someone else went all-in (said by players not in the pot). */
+  | 'allInReact'
+  /** A new flop, turn or river (said by players not in the hand). */
+  | 'boardReact'
+  /** Answering someone else's table chatter. */
+  | 'chatReply';
 
 export interface BanterLine {
   text: string;

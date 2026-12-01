@@ -1,11 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import type { Action, Hand } from '../../engine/hand';
 import type { GameController } from '../../game/controller';
 import { useApp } from '../../store/app';
 import { Btn, CardFace } from '../bits';
 import { checkpointRetro } from '../useCheckpoint';
-import { summaryFor } from './handView';
+import { recentActions, summaryFor } from './handView';
 import { Summary } from './Summary';
+import { feedbackLog } from '../../coach/instant';
 
 export function ActionPanel({ game, hand, heroTurn, ff, setFf, onNext, bump, beforeAct }: {
   game: GameController; hand: Hand; heroTurn: boolean; ff: boolean; setFf: (v: boolean) => void; onNext: () => void; bump: () => void; beforeAct: (a: Action) => void;
@@ -38,7 +39,7 @@ export function ActionPanel({ game, hand, heroTurn, ff, setFf, onNext, bump, bef
   if (hand.done) {
     body = (
       <>
-        <Summary s={summaryFor(game, hand)} cards={cards} retro={checkpointRetro(hand)} />
+        <Summary s={summaryFor(game, hand)} cards={cards} retro={checkpointRetro(hand)} feedback={feedbackLog.get(hand)} />
         <Btn kind="primary" className="h-14 shrink-0" onClick={onNext}>Next hand</Btn>
       </>
     );
@@ -50,11 +51,11 @@ export function ActionPanel({ game, hand, heroTurn, ff, setFf, onNext, bump, bef
     const allIn = raiseTo >= legal.maxRaiseTo;
     body = (
       <>
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 items-center gap-3">
           {cards}
-          <div className="flex flex-col gap-0.5">
+          <div className="flex min-w-0 flex-col gap-0.5">
             <span className="text-[13px] text-muted">{hand.street[0].toUpperCase() + hand.street.slice(1)} · {game.labels[hi]}</span>
-            <span className="font-display text-base font-semibold">{legal.canCheck ? (isBet ? 'Check or bet' : 'Check or raise') : `To call $${legal.callAmount}`} · pot ${pot}</span>
+            <span className="tabular font-display text-base font-semibold">{legal.canCheck ? (isBet ? 'Check or bet' : 'Check or raise') : `To call $${legal.callAmount}`} · pot ${pot}</span>
             {!legal.canCheck && hand.street !== 'preflop' && <span className="text-xs text-muted">Calling needs {Math.round((legal.callAmount / (pot + legal.callAmount)) * 100)}% equity</span>}
           </div>
         </div>
@@ -62,16 +63,18 @@ export function ActionPanel({ game, hand, heroTurn, ff, setFf, onNext, bump, bef
           <>
             <div className="grid grid-cols-4 gap-2">
               {quick.map(([l, v]) => (
-                <button key={l} onClick={() => setRaiseTo(v)} className={`h-10 rounded-[10px] border font-display text-sm font-semibold ${raiseTo === v ? 'border-raise bg-[#2a1f12] text-[#f5b25e]' : 'border-line bg-raised'}`}>{l}</button>
+                <button key={l} onClick={() => setRaiseTo(v)} aria-pressed={raiseTo === v} className={`seg h-10 rounded-[10px] font-display text-sm font-semibold ${raiseTo === v ? '!border-raise !bg-raise-tint !text-raise-soft' : ''}`}>{l}</button>
               ))}
             </div>
             <div className="flex items-center gap-2.5">
               <label htmlFor="amt" className="text-xs text-muted">{isBet ? 'Bet' : 'Raise to'}</label>
-              <input id="amt" type="range" min={legal.minRaiseTo} max={legal.maxRaiseTo} step={1} value={raiseTo} onChange={(e) => setRaiseTo(Number(e.target.value))} className="h-8 flex-1 accent-[#e8902a]" />
-              <span className="min-w-[44px] text-right font-display text-[15px] font-semibold">${raiseTo}</span>
+              <input id="amt" type="range" min={legal.minRaiseTo} max={legal.maxRaiseTo} step={1} value={raiseTo} onChange={(e) => setRaiseTo(Number(e.target.value))}
+                className="slider h-8 min-w-0 flex-1" style={{ '--fill': `${legal.maxRaiseTo > legal.minRaiseTo ? ((raiseTo - legal.minRaiseTo) / (legal.maxRaiseTo - legal.minRaiseTo)) * 100 : 100}%` } as CSSProperties} />
+              <span className="tabular min-w-[48px] text-right font-display text-[15px] font-semibold">${raiseTo}</span>
             </div>
           </>
         )}
+        <div className="flex-1" />
         <div className="grid grid-cols-3 gap-2">
           <Btn kind="fold" className="h-14" onClick={() => act({ type: 'fold' })}>Fold</Btn>
           <Btn kind="call" className="h-14" onClick={() => act(legal.canCheck ? { type: 'check' } : { type: 'call' })}>
@@ -88,13 +91,18 @@ export function ActionPanel({ game, hand, heroTurn, ff, setFf, onNext, bump, bef
     const inHand = me && !me.folded;
     body = (
       <>
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 items-center gap-3">
           {cards}
-          <div>
-            <p className="font-display text-base font-semibold">{waiting} is thinking…</p>
+          <div className="min-w-0">
+            <p className="font-display text-base font-semibold">{waiting} is thinking<span className="dots" aria-hidden="true"><span>.</span><span>.</span><span>.</span></span></p>
             <p className="text-sm text-muted">{inHand ? (me!.allIn ? "You're all-in" : 'Waiting for your turn') : 'You folded'}</p>
           </div>
         </div>
+        <ol className="flex min-h-0 flex-1 flex-col justify-end gap-0.5 overflow-hidden border-l-2 border-line pl-3 text-[13px] leading-5" aria-label="Recent action">
+          {recentActions(hand, (i) => game.nameOf(hand.players[i].playerId), 4).map((t, k, xs) => (
+            <li key={`${hand.events.length}-${k}`} className={`truncate ${k === xs.length - 1 ? 'fade-in text-ink-soft' : 'text-faint'}`}>{t}</li>
+          ))}
+        </ol>
         {inHand && !me!.allIn ? (
           <Btn className="h-12" onClick={() => setFf(!ff)}>{ff ? 'Normal speed' : 'Fast-forward to my turn'}</Btn>
         ) : (
@@ -105,7 +113,8 @@ export function ActionPanel({ game, hand, heroTurn, ff, setFf, onNext, bump, bef
   }
 
   return (
-    <section className="flex shrink-0 flex-col gap-3 border-t border-[#1e2925] bg-[#121916] px-4 pb-[max(16px,env(safe-area-inset-bottom))] pt-3">
+    <section className="relative flex h-[calc(268px+max(16px,env(safe-area-inset-bottom)))] shrink-0 flex-col gap-3 [@media(max-height:700px)]:h-[calc(232px+max(12px,env(safe-area-inset-bottom)))] [@media(max-height:700px)]:gap-2 [@media(max-height:700px)]:pt-3 bg-panel px-4 pb-[max(16px,env(safe-area-inset-bottom))] pt-4 shadow-[0_-8px_24px_rgba(0,0,0,.35)]">
+      <div aria-hidden="true" className="hazard absolute inset-x-0 top-0 h-[5px] opacity-80" />
       {body}
     </section>
   );

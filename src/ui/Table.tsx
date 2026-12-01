@@ -11,6 +11,7 @@ import { TableArea } from './table/TableArea';
 import { ChatRow } from './table/ChatRow';
 import { ActionPanel } from './table/ActionPanel';
 import { Menu } from './table/Menu';
+import { FeedbackToast, useInstantFeedback } from './table/Feedback';
 
 /** The table screen: wires the game loop, checkpoints and banter to the pieces in ./table. */
 export function Table() {
@@ -24,6 +25,7 @@ export function Table() {
   const cp = useCheckpoint(game, hand, heroTurn, tick);
   const banter = useBanter(game, hand, tick, settings.banter);
   const [chatOpen, setChatOpen] = useState(false);
+  const fb = useInstantFeedback(game, hand, heroTurn, settings.instantFeedback && !!game && game.mode !== 'blind');
 
   // Drive the bots (they wait while a checkpoint is open).
   useEffect(() => {
@@ -46,12 +48,26 @@ export function Table() {
   }
 
   return (
-    <div className="mx-auto flex h-dvh max-w-[520px] flex-col overflow-hidden bg-ground">
+    <div className="no-select mx-auto flex h-dvh max-w-[520px] flex-col overflow-hidden">
       <TopBar game={game} onMenu={() => setMenu(true)} />
-      <Pegged game={game} tick={tick} />
-      <TableArea game={game} hand={hand} tick={tick} bubbles={banter.bubbles} onHeroTap={settings.banter ? () => setChatOpen(!chatOpen) : undefined} />
-      {chatOpen && settings.banter && <ChatRow bounty={bountyContext(game).kind} onChat={(c) => { banter.chat(c); setChatOpen(false); }} />}
-      <ActionPanel game={game} hand={hand} heroTurn={heroTurn && cp.stage?.kind !== 'ask'} ff={ff} setFf={setFf} onNext={() => void saveHand()} bump={bump} beforeAct={cp.onHeroAct} />
+      {/* Overlays sit on top of the table so it never resizes when they come and go. */}
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <TableArea game={game} hand={hand} tick={tick} bubbles={banter.bubbles} onHeroTap={settings.banter ? () => setChatOpen(!chatOpen) : undefined} />
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex justify-center [&>*]:pointer-events-auto">
+          <Pegged game={game} tick={tick} />
+        </div>
+        {fb.shown && !chatOpen && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20">
+            <FeedbackToast f={fb.shown} onClose={fb.dismiss} />
+          </div>
+        )}
+        {chatOpen && settings.banter && (
+          <div className="absolute inset-x-0 bottom-0 z-20">
+            <ChatRow bounty={bountyContext(game).kind} onChat={(c) => { banter.chat(c); setChatOpen(false); }} />
+          </div>
+        )}
+      </div>
+      <ActionPanel game={game} hand={hand} heroTurn={heroTurn && cp.stage?.kind !== 'ask'} ff={ff} setFf={setFf} onNext={() => void saveHand()} bump={bump} beforeAct={(a) => { fb.before(a); cp.onHeroAct(a); }} />
       {cp.stage?.kind === 'ask' && <AskSheet t={cp.stage.truth} skills={cp.stage.skills} stats={cp.stats} onDone={cp.answered} />}
       {cp.stage?.kind === 'reveal' && (
         <RevealSheet t={cp.stage.truth} asked={cp.stage.asked} grades={cp.stage.grades} coaching={cp.stage.coaching} decision={cp.stage.verdict} stats={cp.stats} onClose={cp.close} />
