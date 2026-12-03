@@ -89,6 +89,16 @@ export const SHORT_STACK_BB = 12;
 const sigmoid = (x: number) => 1 / (1 + Math.exp(-x));
 
 /**
+ * How short-handed the table is: 0 with six or more players dealt in, 1 heads-up. Fewer opponents means
+ * every hand is relatively stronger, so everyone should play more hands and fold made hands less.
+ * Skilled players adjust fully; others about two-thirds as much.
+ */
+function shortHanded(spot: Spot, v: SliderValues): number {
+  const n = spot.hand.players.length;
+  return clamp01((6 - n) / 4) * (0.65 + 0.35 * unit(v.skill));
+}
+
+/**
  * Short-stack tournament play, before the flop: shove or fold first in; call a shove (or re-shove) or fold
  * when facing one. How wide depends on stack depth, seat and price, then on the sliders: looser and more
  * aggressive players shove wider, sticky players call wider, skilled players weigh the price.
@@ -146,9 +156,10 @@ function preflop(v: SliderValues, spot: Spot, hole: Card[], swagger: boolean): D
   const hist = preflopHistory(hand);
   const aggroW = unit(v.aggro);
   const effStack = me.stack + me.committed;
+  const widen = 1 + 1.6 * shortHanded(spot, v); // heads-up: two to two and a half times as many hands
 
   if (hist.raises === 0) {
-    const play = vpip * posF;
+    const play = Math.min(0.92, vpip * posF * widen);
     if (q > play) return { fold: 1, passive: 0, aggressive: 0, raiseTo: 0, note: `outside ${(play * 100).toFixed(0)}% range` };
     // Passive players limp; aggressive players raise. The best hands raise even at a limpy table.
     const strengthBoost = 1 - q / Math.max(play, 0.01);
@@ -166,6 +177,7 @@ function preflop(v: SliderValues, spot: Spot, hole: Card[], swagger: boolean): D
     if (raiseBB > 4) cont *= Math.pow(4 / raiseBB, 0.3 + skillW); // skilled players respect big raises
     else if (raiseBB <= 3) cont *= style.cheapCallBoost; // a small raise gets called a lot
     if (label === 'BB') cont *= 1.4;
+    cont = Math.min(0.85, cont * widen);
     const threeBet = cont * (0.1 + 0.04 * v.aggro) * style.threeBet;
     const raiseTo = clampRaise(hand.currentBet * (skillW > 0.5 ? style.threeBetSize : style.threeBetSize - 0.3 + noise(hole, 2) * 0.8), legal);
     const label2 = `${(cont * 100).toFixed(0)}% calling range`;
@@ -238,6 +250,7 @@ function postflop(v: SliderValues, spot: Spot, hole: Card[], swagger: boolean): 
   const opponents = hand.live.length - 1;
   const a = centered(v.aggro), s = centered(v.sticky), b = centered(v.bluff);
   const isBluffy = bucket === 'air' || bucket === 'weakDraw';
+  const sh = shortHanded(spot, v);
   const swag = swagger && isBluffy ? (v.swagger / 10) * 2 : 0;
   let frac = sizing(v, bucket, c, street, hole);
   let note = c.why;
@@ -253,6 +266,8 @@ function postflop(v: SliderValues, spot: Spot, hole: Card[], swagger: boolean): 
     let lb = logit(BASE_BET[bucket]) - logit(1 - BASE_BET[bucket]);
     lb += 1.2 * a;
     if (isBluffy) lb += 1.5 * b + swag - 0.7 * (opponents - 1);
+    // Short-handed, a middling hand is often best: bet it for value more.
+    if (bucket === 'medium' || bucket === 'weakMade' || bucket === 'strong') lb += 0.8 * sh;
     if (exploit && drawyBoard && valueHand) { lb += 0.8; frac = Math.max(frac * 1.4, 0.75); note += ' · charging your draw'; }
     if (exploit && drawCame && (bucket === 'medium' || bucket === 'weakMade')) { lb -= 0.8; note += ' · careful: your draw may have come in'; }
     const pBet = 1 / (1 + Math.exp(-lb));
@@ -266,7 +281,10 @@ function postflop(v: SliderValues, spot: Spot, hole: Card[], swagger: boolean): 
   lf -= 1.5 * s; lc += 0.5 * s;
   if (isBluffy) lr += 1.2 * b + swag;
   const needed = legal.callAmount / (pot + legal.callAmount);
-  const eq = bucketEquity(bucket, street);
+  // Fewer opponents: a made hand or a draw is worth more than the full-ring estimate says.
+  const eq0 = bucketEquity(bucket, street);
+  const eq = bucket === 'air' ? eq0 : eq0 + (1 - eq0) * 0.3 * sh;
+  if (bucket !== 'air') { lf -= 2.0 * sh; lc += 0.3 * sh; }
   // Skilled players weigh the price; everyone folds a bit more to big bets.
   lf += 6 * (needed - eq) * Math.max(0, (v.skill - 5) / 5);
   lf += 2 * (needed - 0.25);

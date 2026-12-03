@@ -80,6 +80,8 @@ tests/        Vitest
 
 11. All-in run-outs — done. When nobody can act any more, the engine deals the rest of the board at once; the table now deals it one street at a time (about 1.6× the bot speed, at least 0.9 s a street), with the all-in hands face up and each player's chance to win on their seat, updated as each card lands. The result (winner, chips to the winner, end-of-hand banter, the summary, the top-bar net, auto-deal) waits for the river. "Skip to the result" ends it early. `src/ui/table/runout.ts`.
 
+12. Short-handed play — done. Bots ignored table size: heads-up they played fewer hands than at a full table (34% vs 38%) and folded a pair to a bet 39% of the time. Now, as the number of players dealt in drops below 6, preflop ranges widen (up to about 2.6× heads-up), and after the flop made hands and draws fold less, value-bet more, and count as more equity when weighing the price. Skilled players adjust fully, others about two-thirds. Measured in bot-only games: heads-up 47% of hands played (the big blind checking a limp doesn't count), pair folds 20%; 6–9 players unchanged.
+
 `scripts/profile-report.ts` simulates the bots and prints how each profile actually plays (VPIP, PFR, aggression, win rate).
 
 ## Privacy: the table pack

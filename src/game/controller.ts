@@ -79,7 +79,7 @@ export class GameController {
     const rng = makeRng(deriveSeed(seed, 'setup'));
     const chosen = setup.roster.map((id) => allProfiles.find((p) => p.id === id)).filter((p): p is Profile => !!p);
     for (let i = 0; i < setup.neighbors; i++) chosen.push(rollNeighbor(rng, chosen.map((p) => p.name), `nb_${seed.toString(36)}_${i}`));
-    if (chosen.length > 8) throw new Error('At most 8 opponents fit at a 9-seat table');
+    if (chosen.length > (setup.noHero ? 9 : 8)) throw new Error('A table seats 9');
     if (chosen.length < 1) throw new Error('Pick at least one opponent');
 
     // Random seating; empty seats stay empty.
