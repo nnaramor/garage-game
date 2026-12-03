@@ -180,7 +180,7 @@ export function Bars({ mine, truth }: { mine: Record<RangeGroup, number>; truth:
   );
 }
 
-/** 13×13 grid of a range: darker gold = more likely. */
+/** 13×13 grid of a range: brighter = more likely. */
 export function RangeGrid({ weights }: { weights: Range }) {
   const grid = Array.from({ length: 169 }, (_, c) => {
     let s = 0;
@@ -196,7 +196,7 @@ export function RangeGrid({ weights }: { weights: Range }) {
           <span
             key={c}
             className="flex aspect-square items-center justify-center rounded-[3px] font-display text-[8px] leading-none"
-            style={{ background: a > 0.02 ? `rgba(232,182,76,${0.15 + 0.85 * a})` : '#1a2320', color: a > 0.55 ? '#1a1208' : '#a7b5ad' }}
+            style={{ background: a > 0.02 ? `rgba(228,217,195,${0.12 + 0.88 * a})` : 'var(--color-raised)', color: a > 0.55 ? 'var(--color-on-gold)' : 'var(--color-muted)' }}
           >
             {classLabel(c)}
           </span>

@@ -104,3 +104,31 @@ test('instant feedback shows a verdict as you act, and bad spots can be replayed
   await expect(verdict.first()).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test('combo count and range filter drills run start to finish', async ({ page }) => {
+  const errors = watch(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Drills' }).click();
+
+  await page.getByRole('button', { name: /^Combo count/ }).click();
+  const choices = page.getByRole('group', { name: 'Choices' }).getByRole('button');
+  await page.getByRole('button', { name: 'Check' }).waitFor();
+  if (await choices.count()) for (let i = 0; i < 3; i++) await choices.nth(i).click();
+  await page.getByRole('button', { name: 'Check' }).click();
+  await expect(page.getByText(/^(Right\.|Not quite\.)$/)).toBeVisible();
+  await expect(page.getByText(/combos?/).first()).toBeVisible();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+
+  await page.getByRole('button', { name: /^Range filter/ }).click();
+  await page.getByRole('button', { name: 'First action' }).click();
+  for (let i = 0; i < 6; i++) {
+    await page.getByRole('button', { name: 'Check' }).click();
+    await expect(page.getByText(/points per group/)).toBeVisible();
+    const done = page.getByRole('button', { name: 'See the summary' });
+    if (await done.count()) { await done.click(); break; }
+    await page.getByRole('button', { name: 'Next action' }).click();
+  }
+  await expect(page.getByText('SAME BET, DIFFERENT PLAYER')).toBeVisible();
+  await expect(page.getByText(/^(Right\.|Not quite\.)$/)).toBeVisible();
+  expect(errors).toEqual([]);
+});

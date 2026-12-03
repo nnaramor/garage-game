@@ -10,8 +10,10 @@ import { percentiles } from '../bots/preflopOrder';
 import { DEFAULT_STYLE } from '../bots/style';
 import { readSliders, describeOuts } from '../training/checkpoint';
 import type { Profile } from '../profiles/types';
+import { combosItem, combosSeed, type CombosItem } from './combos';
+import { misreadWeights, rangeFilterItem, rfSeed, rfVillains, type RangeFilterItem } from './rangefilter';
 
-export type DrillKind = 'outs' | 'nuts' | 'beats' | 'potodds' | 'range' | 'opening';
+export type DrillKind = 'outs' | 'nuts' | 'beats' | 'potodds' | 'range' | 'opening' | 'combos' | 'rangefilter';
 
 export const DRILLS: { kind: DrillKind; name: string; desc: string }[] = [
   { kind: 'outs', name: 'Outs flash', desc: 'Count your outs, fast' },
@@ -20,6 +22,8 @@ export const DRILLS: { kind: DrillKind; name: string; desc: string }[] = [
   { kind: 'beats', name: 'What beats me?', desc: 'Which of these hands beat yours' },
   { kind: 'range', name: 'Range vs. board', desc: 'What your players hold on this flop' },
   { kind: 'opening', name: 'Open or fold?', desc: 'Starting hands by position' },
+  { kind: 'combos', name: 'Combo count', desc: 'How many ways can they have it? Card removal' },
+  { kind: 'rangefilter', name: 'Range filter', desc: 'Watch one player’s range narrow, action by action' },
 ];
 
 export type DrillItem =
@@ -28,7 +32,9 @@ export type DrillItem =
   | { kind: 'beats'; seed: number; hero: Card[]; board: Card[]; heroDesc: string; hands: { cards: Card[]; desc: string; beats: boolean }[] }
   | { kind: 'potodds'; seed: number; pot: number; bet: number; needed: number }
   | { kind: 'range'; seed: number; profileId: string; name: string; story: string; board: Card[]; groups: Record<RangeGroup, number> }
-  | { kind: 'opening'; seed: number; position: string; hand: string; open: boolean; openPct: number; handPct: number };
+  | { kind: 'opening'; seed: number; position: string; hand: string; open: boolean; openPct: number; handPct: number }
+  | CombosItem
+  | RangeFilterItem;
 
 const deal = (rng: Rng) => shuffle(fullDeck(), rng);
 
@@ -151,6 +157,8 @@ export function makeDrill(kind: DrillKind, seed: number, profiles: Profile[] = [
     case 'potodds': return potOddsItem(seed);
     case 'range': return rangeItem(seed, profiles) ?? potOddsItem(seed);
     case 'opening': return openingItem(seed);
+    case 'combos': return combosItem(seed);
+    case 'rangefilter': return rangeFilterItem(seed, profiles) ?? potOddsItem(seed);
   }
 }
 
@@ -175,11 +183,36 @@ export interface DrillQueue {
 
 const GAPS = [3, 8, 20];
 
+/**
+ * What a fresh seed should carry. Some drills pack context into the seed so a review rebuilds the identical
+ * item: combos keeps its level in seed % 3; rangefilter keeps its villain in seed % (number of villains).
+ */
+export interface SeedContext {
+  comboLevel?: number;
+  profiles?: Profile[];
+  /** Your answer history, to steer the range filter toward players you misread. */
+  answers?: { skill: string; villainId: string; correct: boolean }[];
+}
+
+export function freshSeed(kind: DrillKind, rand: () => number, ctx: SeedContext = {}): number {
+  if (kind === 'combos') return combosSeed(Math.floor(rand() * 2 ** 28), ctx.comboLevel ?? 0);
+  if (kind === 'rangefilter' && ctx.profiles?.length) {
+    const vs = rfVillains(ctx.profiles);
+    const w = misreadWeights(vs, ctx.answers ?? []);
+    let x = rand() * w.reduce((a, b) => a + b, 0);
+    let idx = 0;
+    while (idx < w.length - 1 && x >= w[idx]) { x -= w[idx]; idx++; }
+    return rfSeed(Math.floor(rand() * 2 ** 22), idx, vs.length);
+  }
+  return Math.floor(rand() * 2 ** 31);
+}
+
 /** The next item: something due for review, else a fresh one. */
-export function nextDrill(q: DrillQueue, kinds: DrillKind[], rand: () => number): { kind: DrillKind; seed: number; review: boolean } {
+export function nextDrill(q: DrillQueue, kinds: DrillKind[], rand: () => number, ctx: SeedContext = {}): { kind: DrillKind; seed: number; review: boolean } {
   const due = q.entries.find((e) => kinds.includes(e.kind) && e.due <= q.counter);
   if (due) return { kind: due.kind, seed: due.seed, review: true };
-  return { kind: kinds[Math.floor(rand() * kinds.length)], seed: Math.floor(rand() * 2 ** 31), review: false };
+  const kind = kinds[Math.floor(rand() * kinds.length)];
+  return { kind, seed: freshSeed(kind, rand, ctx), review: false };
 }
 
 /** Record an answer: misses come back soon; reviews you get right come back later, then retire. */

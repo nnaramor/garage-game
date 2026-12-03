@@ -127,7 +127,7 @@ export function assess(reviews: DecisionReview[], answers: AnswerRecord[], sessi
 
   const tonight = answers.filter((a) => a.sessionId === sessionId);
   const before = answers.filter((a) => a.sessionId !== sessionId);
-  const reads: SkillLine[] = SKILLS.filter((s) => s !== 'decision' && s !== 'nuts' && s !== 'opening').map((skill) => {
+  const reads: SkillLine[] = SKILLS.filter((s) => s !== 'decision' && s !== 'nuts' && s !== 'opening' && s !== 'combos' && s !== 'rangefilter').map((skill) => {
     const xs = tonight.filter((a) => a.skill === skill);
     return { skill, right: xs.filter((a) => a.correct).length, n: xs.length };
   }).filter((l) => l.n > 0);
@@ -138,7 +138,7 @@ export function assess(reviews: DecisionReview[], answers: AnswerRecord[], sessi
   const recentBefore = before.slice(-150);
   const trend = [
     { label: 'Calls and folds', before: share(pd.r, pd.n), now: graded.length >= 3 ? share(right, graded.length) : null },
-    ...SKILLS.filter((s) => s !== 'decision' && s !== 'nuts' && s !== 'opening').map((skill) => {
+    ...SKILLS.filter((s) => s !== 'decision' && s !== 'nuts' && s !== 'opening' && s !== 'combos' && s !== 'rangefilter').map((skill) => {
       const b = recentBefore.filter((a) => a.skill === skill);
       const t = tonight.filter((a) => a.skill === skill);
       return { label: SKILL_NAMES[skill], before: b.length >= 5 ? share(b.filter((a) => a.correct).length, b.length) : null, now: t.length >= 2 ? share(t.filter((a) => a.correct).length, t.length) : null };

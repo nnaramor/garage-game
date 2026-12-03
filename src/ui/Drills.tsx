@@ -10,8 +10,10 @@ import { isStandIn } from '../profiles/edit';
 import { Btn, CardFace, PosChip, Screen } from './bits';
 import { Bars, Stepper } from './Checkpoint';
 import { BadSpots, loadBadSpots } from './BadSpots';
+import { CombosQuestion, RangeFilterQuestion } from './NewDrills';
+import { buzz } from './haptics';
 
-const SKILL_OF: Record<DrillKind, Skill> = { outs: 'outs', potodds: 'potodds', nuts: 'nuts', beats: 'nuts', range: 'range', opening: 'opening' };
+const SKILL_OF: Record<DrillKind, Skill> = { outs: 'outs', potodds: 'potodds', nuts: 'nuts', beats: 'nuts', range: 'range', opening: 'opening', combos: 'combos', rangefilter: 'rangefilter' };
 const ROUND_SECONDS = 300;
 
 export function Drills() {
@@ -56,12 +58,13 @@ export function Drills() {
 interface Result { kind: DrillKind; correct: boolean; ms: number }
 
 function Run({ kinds, back }: { kinds: DrillKind[]; back: () => void }) {
-  const { allProfiles, answers, saveAnswers } = useApp();
+  const { allProfiles, answers, saveAnswers, settings } = useApp();
   const players = useMemo(() => {
     const real = allProfiles.filter((p) => !p.retired && !p.neighbor && !isStandIn(p) && p.id !== 'guest_special');
     return real.length ? real : allProfiles.filter((p) => !p.retired);
   }, [allProfiles]);
   const stats = useMemo(() => skillStats(answers), [answers]);
+  const seedCtx = { comboLevel: stats.combos.level, profiles: players, answers };
   const [queue, setQueue] = useState<DrillQueue | null>(null);
   const [item, setItem] = useState<{ d: DrillItem; review: boolean } | null>(null);
   const [results, setResults] = useState<Result[]>([]);
@@ -75,7 +78,7 @@ function Run({ kinds, back }: { kinds: DrillKind[]; back: () => void }) {
     void (async () => {
       const q = ((await db.settings.get('drillQueue'))?.value as DrillQueue | undefined) ?? { counter: 0, entries: [] };
       setQueue(q);
-      const n = nextDrill(q, kinds, Math.random);
+      const n = nextDrill(q, kinds, Math.random, seedCtx);
       setItem({ d: makeDrill(n.kind, n.seed, players), review: n.review });
       started.current = performance.now();
     })();
@@ -89,13 +92,14 @@ function Run({ kinds, back }: { kinds: DrillKind[]; back: () => void }) {
   if (!queue || !item) return null;
   const done = left === 0 && !feedback;
 
-  const submit = (correct: boolean, text: string, answer: unknown, truth: unknown, error: number | null) => {
+  const submit = (correct: boolean, text: string, answer: unknown, truth: unknown, error: number | null, extraTags: string[] = []) => {
+    if (!correct && settings.haptics) buzz('bad');
     const ms = Math.round(performance.now() - started.current);
     const d = item.d;
     const skill = SKILL_OF[d.kind];
     const rec: AnswerRecord = {
       date: new Date().toISOString(), sessionId: 'drills', handId: `drill:${d.kind}:${d.seed}`, street: 'drill',
-      villainId: d.kind === 'range' ? d.profileId : '', skill, answer, truth, correct, error, ms, level: stats[skill].level, tags: ['drill', d.kind],
+      villainId: d.kind === 'range' || d.kind === 'rangefilter' ? d.profileId : '', skill, answer, truth, correct, error, ms, level: d.kind === 'combos' ? d.level : stats[skill].level, tags: ['drill', d.kind, ...extraTags],
     };
     void saveAnswers([rec]);
     const q = recordDrill(queue, d.kind, d.seed, correct);
@@ -106,7 +110,7 @@ function Run({ kinds, back }: { kinds: DrillKind[]; back: () => void }) {
   };
 
   const next = () => {
-    const n = nextDrill(queue, kinds, Math.random);
+    const n = nextDrill(queue, kinds, Math.random, seedCtx);
     setItem({ d: makeDrill(n.kind, n.seed, players), review: n.review });
     setFeedback(null);
     setTurn((t) => t + 1);
@@ -143,7 +147,7 @@ function Run({ kinds, back }: { kinds: DrillKind[]; back: () => void }) {
 /** "Pair of kings" → "a pair of kings"; "Two pair, …" stays as is. */
 const withA = (d: string) => (/^(Pair|Flush|Straight|Full house|Royal)/.test(d) ? `a ${d[0].toLowerCase()}${d.slice(1)}` : d[0].toLowerCase() + d.slice(1));
 
-type Submit = (correct: boolean, text: string, answer: unknown, truth: unknown, error: number | null) => void;
+type Submit = (correct: boolean, text: string, answer: unknown, truth: unknown, error: number | null, tags?: string[]) => void;
 
 function Cards({ label, cs }: { label: string; cs: number[] }) {
   return (
@@ -255,6 +259,10 @@ function Question({ d, tol, locked, submit }: { d: DrillItem; tol: (s: Skill) =>
         </>
       );
     }
+    case 'combos':
+      return <CombosQuestion d={d} locked={locked} submit={submit} />;
+    case 'rangefilter':
+      return <RangeFilterQuestion d={d} tol={tol('rangefilter')} locked={locked} submit={submit} />;
     case 'opening': {
       const answer = (open: boolean) =>
         submit(open === d.open, `${d.hand} is in the top ${Math.round(d.handPct * 100)}% of hands. From ${positionName(d.position).toLowerCase()} a solid player opens about the top ${Math.round(d.openPct * 100)}%, so ${d.open ? 'open' : 'fold'}.`, open, d.open, null);

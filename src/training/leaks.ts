@@ -108,5 +108,5 @@ export function leakReport(answers: AnswerRecord[], sessions: SessionRecord[], w
 }
 
 function drillFor(s: Skill): string | undefined {
-  return ({ outs: 'Drill: outs flash', potodds: 'Drill: pot odds flash', range: 'Drill: range vs. board', nuts: "Drill: what's the nuts", opening: 'Drill: open or fold' } as Partial<Record<Skill, string>>)[s];
+  return ({ outs: 'Drill: outs flash', potodds: 'Drill: pot odds flash', range: 'Drill: range vs. board', nuts: "Drill: what's the nuts", opening: 'Drill: open or fold', combos: 'Drill: combo count', rangefilter: 'Drill: range filter', player: 'Drill: range filter' } as Partial<Record<Skill, string>>)[s];
 }

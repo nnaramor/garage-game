@@ -1,4 +1,4 @@
-export const SKILLS = ['outs', 'potodds', 'equity', 'range', 'player', 'decision', 'nuts', 'opening'] as const;
+export const SKILLS = ['outs', 'potodds', 'equity', 'range', 'player', 'decision', 'nuts', 'opening', 'combos', 'rangefilter'] as const;
 export type Skill = (typeof SKILLS)[number];
 
 /** Skills you answer in a checkpoint. "decision" is graded from the action you take. */
@@ -13,6 +13,8 @@ export const SKILL_NAMES: Record<Skill, string> = {
   decision: 'Decisions',
   nuts: 'Reading the board (drill)',
   opening: 'Opening ranges (drill)',
+  combos: 'Combo counting (drill)',
+  rangefilter: 'Range filtering (drill)',
 };
 
 /** Tolerance by level for numeric skills: level 0 is the default, then it tightens as you improve. */
@@ -21,11 +23,12 @@ export const TOLERANCE: Partial<Record<Skill, number[]>> = {
   potodds: [5, 3, 2],
   equity: [5, 3, 2],
   range: [0.3, 0.22, 0.15], // total variation distance between distributions
+  rangefilter: [0.15, 0.11, 0.075], // mean absolute error per group, averaged over the steps (half the range drill's TV)
 };
 
 /** Starting target times in seconds; they shrink once you're accurate. */
 export const BASE_TARGET_S: Record<Skill, number> = {
-  outs: 10, potodds: 10, equity: 12, range: 15, player: 6, decision: 0, nuts: 12, opening: 5,
+  outs: 10, potodds: 10, equity: 12, range: 15, player: 6, decision: 0, nuts: 12, opening: 5, combos: 30, rangefilter: 120,
 };
 
 export interface AnswerRecord {
