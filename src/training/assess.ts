@@ -66,7 +66,7 @@ export async function reviewDecisions(
             const prof = profiles.get(pid);
             if (!prof) continue;
             const st = prof.states.find((s) => s.id === rec.botStates[pid]);
-            ranges.push(inferRange(h, i, { profile: prof, sliders: readSliders(prof, st?.mods ?? {}), style, labels, dead: [...hero, ...board] }).weights);
+            ranges.push(inferRange(h, i, { profile: prof, sliders: readSliders(prof, st?.mods ?? {}), style, labels, dead: [...hero, ...board], spotExtras: rec.tournament ? { tournament: true } : undefined }).weights);
           }
           if (ranges.length) {
             const eq = computeEquity({ players: [{ kind: 'hand', cards: hero }, ...ranges.map((w) => ({ kind: 'range' as const, weights: w }))], board, iterations: 2500, seed: 5 });

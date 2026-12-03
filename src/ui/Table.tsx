@@ -15,7 +15,7 @@ import { FeedbackToast, useInstantFeedback } from './table/Feedback';
 
 /** The table screen: wires the game loop, checkpoints and banter to the pieces in ./table. */
 export function Table() {
-  const { game, tick, bump, settings, saveHand, endSession, go, setSettings } = useApp();
+  const { game, tick, bump, settings, saveHand, endSession, go, setSettings, playOutNight } = useApp();
   const [ff, setFf] = useState(false);
   const [menu, setMenu] = useState(false);
   const timer = useRef<number | undefined>(undefined);
@@ -67,7 +67,7 @@ export function Table() {
           </div>
         )}
       </div>
-      <ActionPanel game={game} hand={hand} heroTurn={heroTurn && cp.stage?.kind !== 'ask'} ff={ff} setFf={setFf} onNext={() => void saveHand()} bump={bump} beforeAct={(a) => { fb.before(a); cp.onHeroAct(a); }} />
+      <ActionPanel game={game} hand={hand} heroTurn={heroTurn && cp.stage?.kind !== 'ask'} ff={ff} setFf={setFf} onNext={() => void saveHand()} bump={bump} beforeAct={(a) => { fb.before(a); cp.onHeroAct(a); }} onPlayOut={() => void playOutNight()} />
       {cp.stage?.kind === 'ask' && <AskSheet t={cp.stage.truth} skills={cp.stage.skills} stats={cp.stats} onDone={cp.answered} />}
       {cp.stage?.kind === 'reveal' && (
         <RevealSheet t={cp.stage.truth} asked={cp.stage.asked} grades={cp.stage.grades} coaching={cp.stage.coaching} decision={cp.stage.verdict} stats={cp.stats} onClose={cp.close} />
@@ -80,6 +80,7 @@ export function Table() {
           onFourColor={(v) => void setSettings({ fourColor: v })}
           onClose={() => setMenu(false)}
           onHome={() => { setMenu(false); go('home'); }}
+          tourney={!!game.session.rules.tournament}
           onEnd={() => { setMenu(false); void endSession(); }}
         />
       )}

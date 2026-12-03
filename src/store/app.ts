@@ -10,8 +10,10 @@ import type { AnswerRecord } from '../training/skills';
 import { applySession, freshBankroll, resetBankroll, type Bankroll, type BankEvent } from '../bankroll/bankroll';
 import { guestIsCurrent, guestProfile } from '../bankroll/guest';
 import { HERO } from '../game/controller';
+import { newSeason, nextNight, recordNight, tourneyRules, type Season } from '../season/season';
+import type { InfoMode } from '../db/records';
 
-export type Screen = 'home' | 'roster' | 'table' | 'results' | 'players' | 'data' | 'progress' | 'hero' | 'broke' | 'editor' | 'logHand' | 'luck' | 'drills' | 'history' | 'leaks';
+export type Screen = 'home' | 'season' | 'roster' | 'table' | 'results' | 'players' | 'data' | 'progress' | 'hero' | 'broke' | 'editor' | 'logHand' | 'luck' | 'drills' | 'history' | 'leaks';
 export type CheckpointFreq = 'every' | 'big' | 'random' | 'off';
 export type Speed = 'slow' | 'normal' | 'fast';
 
@@ -86,6 +88,20 @@ interface AppState {
   bump(): void;
   saveHand(): Promise<void>;
   endSession(): Promise<void>;
+  /** The season in progress (tourney nights), if any. */
+  season: Season | null;
+  startSeason(): Promise<void>;
+  /** Sit down for the season's next night. */
+  playSeasonNight(mode: InfoMode): void;
+  /** You're out (or done watching): the bots play the night to the end, then the results. */
+  playOutNight(): Promise<void>;
+}
+
+/** The regulars a season rotates through: your real players (no stand-ins, strangers or special guests). */
+export function seasonRegulars(ps: Profile[]): string[] {
+  const ok = ps.filter((p) => !p.retired && !p.neighbor && p.id !== 'guest_special');
+  const real = ok.filter((p) => !p.id.startsWith('ph_'));
+  return (real.length >= 6 ? real : ok).map((p) => p.id);
 }
 
 export const useApp = create<AppState>((set, get) => ({
@@ -107,6 +123,7 @@ export const useApp = create<AppState>((set, get) => ({
   showRetired: false,
   allProfiles: [],
   bankNote: null,
+  season: null,
 
   async init() {
     const { persisted } = await initStorage();
@@ -128,7 +145,8 @@ export const useApp = create<AppState>((set, get) => ({
         await db.profiles.put({ ...had, banter: g.banter, chattiness: g.chattiness, label: g.label, guestVersion: g.guestVersion });
       }
     }
-    set({ bankroll: bank, screen: bank.gameOver ? 'broke' : 'home' });
+    const season = ((await db.settings.get('season'))?.value as Season | undefined) ?? null;
+    set({ bankroll: bank, season, screen: bank.gameOver ? 'broke' : 'home' });
     await get().reloadProfiles();
     set({ ready: true });
   },
@@ -179,10 +197,55 @@ export const useApp = create<AppState>((set, get) => ({
     const fb = feedbackLog.get(game.hand);
     const rec = game.finishHand();
     if (fb?.length) rec.feedback = fb;
+    // A finished tourney night goes straight to the results.
+    if (game.tournamentOver) {
+      await db.hands.put(rec);
+      game.hand = null;
+      await get().endSession();
+      return;
+    }
     game.startHand();
     set({ tick: get().tick + 1 });
     await db.hands.put(rec);
     await db.sessions.put(game.record);
+  },
+
+  async startSeason() {
+    const s = newSeason(seasonRegulars(get().profiles), Date.now() % 2 ** 31);
+    await db.settings.put({ key: 'season', value: s });
+    set({ season: s });
+  },
+
+  playSeasonNight(mode) {
+    const s = get().season;
+    if (!s) return;
+    const night = nextNight(s);
+    if (night < 0) return;
+    const have = new Set(get().profiles.map((p) => p.id));
+    const roster = s.nights[night].lineup.filter((id) => have.has(id));
+    const game = new GameController(get().profiles, {
+      roster, neighbors: 2, mode, style: 'garage', rules: tourneyRules(get().settings.rules.sevenDeuceBounty), season: { seasonId: s.id, night },
+    });
+    game.startHand();
+    set({ game, screen: 'table', tick: get().tick + 1 });
+  },
+
+  async playOutNight() {
+    const game = get().game;
+    if (!game) return;
+    if (game.hand?.done) { const rec = game.finishHand(); if (rec.heroIdx >= 0) await db.hands.put(rec); }
+    // Bots play on; you fold anything that comes to you (you'd only still be seated if you chose to skip).
+    let guard = 0;
+    while (!game.tournamentOver && guard++ < 2000) {
+      const h = game.startHand();
+      while (!h.done) {
+        if (game.isHeroTurn()) game.heroAct(h.legal().canCheck ? { type: 'check' } : { type: 'fold' });
+        else game.botStep();
+      }
+      game.finishHand();
+    }
+    game.hand = null;
+    await get().endSession();
   },
 
   async endSession() {
@@ -194,6 +257,12 @@ export const useApp = create<AppState>((set, get) => ({
     }
     const record = game.endSession();
     await db.sessions.put(record);
+    const s = get().season;
+    if (record.season && s && s.id === record.season.seasonId) {
+      const next = recordNight(s, record.season.night, record);
+      await db.settings.put({ key: 'season', value: next });
+      set({ season: next });
+    }
     const before = get().bankroll;
     const { next, events } = applySession(before, record.id, record.net[HERO] ?? 0);
     await db.settings.put({ key: 'bankroll', value: next });

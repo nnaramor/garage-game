@@ -132,3 +132,30 @@ test('combo count and range filter drills run start to finish', async ({ page })
   await expect(page.getByText(/^(Right\.|Not quite\.)$/)).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test('a season: tourney night, end the night, standings move on to the next month', async ({ page }) => {
+  const errors = watch(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Tourney nights' }).click();
+  await page.getByRole('button', { name: 'Start a season' }).click();
+  await page.getByRole('button', { name: /^Blind$/ }).click();
+  await page.getByRole('button', { name: "Play January's night" }).click();
+  await expect(page.getByText(/^Level 1 · \$1\/\$2$/)).toBeVisible();
+  for (let i = 0; i < 30; i++) {
+    const next = page.getByRole('button', { name: 'Next hand' });
+    if (await next.count()) await next.click({ timeout: 1000 }).catch(() => {});
+    else {
+      const fold = page.getByRole('button', { name: 'Fold', exact: true });
+      if (await fold.count()) await fold.click({ timeout: 1000 }).catch(() => {});
+      else { const c = page.getByRole('button', { name: 'Check', exact: true }); if (await c.count()) await c.click({ timeout: 1000 }).catch(() => {}); }
+    }
+    await page.waitForTimeout(100);
+  }
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await page.getByRole('button', { name: 'End the night: everyone cashes out' }).click();
+  await expect(page.getByRole('heading', { name: 'January night' })).toBeVisible();
+  await expect(page.getByText('STANDINGS').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Full standings' }).click();
+  await expect(page.getByRole('button', { name: "Play February's night" })).toBeVisible();
+  expect(errors).toEqual([]);
+});

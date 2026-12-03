@@ -7,16 +7,25 @@ import { SLIDER_KEYS, SLIDER_LABELS, ARCHETYPE_LABELS, type Archetype, type Prof
 import { Btn, Screen, signed } from './bits';
 import { Assessment } from './Assessment';
 import { BankNote } from './Bankroll';
+import { Standings } from './Season';
 
 export function Results() {
-  const { results, go } = useApp();
+  const { results, go, season, profiles } = useApp();
   if (!results) return null;
   const { record, game } = results;
   const rows = Object.entries(record.net).sort((a, b) => b[1] - a[1]);
   const bots = [...game.runtimes.keys()];
 
   return (
-    <Screen title="Session results" kicker={`${record.hands} HANDS`} back={() => go('home')}>
+    <Screen title={record.season && season ? `${season.nights[record.season.night]?.month ?? 'Tourney'} night` : 'Session results'} kicker={`${record.hands} HANDS`} back={() => go('home')}>
+      {record.season && season && (
+        <section className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-4 text-sm leading-5">
+          <p className="font-semibold">{record.season.winner ? `${game.nameOf(record.season.winner)} took every chip.` : `Ended at level ${record.season.endedLevel}; everyone cashed out their stack.`}</p>
+          <p className="text-muted">Net here is what each player cashed out minus the $200 buy-in and $10 for the trip.</p>
+          <Standings season={season} name={(id) => game.nameOf(id) === id ? (profiles.find((p) => p.id === id)?.name ?? id) : game.nameOf(id)} playedOnly />
+          <Btn onClick={() => go('season')}>Full standings</Btn>
+        </section>
+      )}
       <ol className="flex flex-col divide-y divide-raised-2 rounded-xl border border-line bg-surface">
         {rows.map(([id, net]) => (
           <li key={id} className={`flex min-h-12 items-center justify-between px-3 ${id === HERO ? 'bg-raised' : ''}`}>

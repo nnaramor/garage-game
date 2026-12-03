@@ -9,6 +9,16 @@ export interface SessionRules {
   /** Rebuy automatically when the stack is below this after a hand. 0 = only when felted. */
   rebuyBelow: number;
   sevenDeuceBounty: number;
+  /** Taken from each player when they sit down, on top of the buy-in (tourney nights). Counts against their net. */
+  rake?: number;
+  /** A freezeout: rising blinds, no rebuys. */
+  tournament?: TournamentRules;
+}
+
+export interface TournamentRules {
+  /** [small blind, big blind] per level, in order. */
+  levels: [number, number][];
+  handsPerLevel: number;
 }
 
 export const DEFAULT_RULES: SessionRules = { sb: 1, bb: 2, buyIn: 100, rebuyAmount: 50, rebuyBelow: 0, sevenDeuceBounty: 1 };
@@ -51,7 +61,7 @@ export class Session {
   sit(playerId: string, seat: number) {
     if (this.seats[seat]) throw new Error(`Seat ${seat} is taken`);
     if (this.seats.some((s) => s?.playerId === playerId)) throw new Error(`${playerId} is already seated`);
-    this.seats[seat] = { playerId, stack: this.rules.buyIn, invested: this.rules.buyIn, rebuys: 0 };
+    this.seats[seat] = { playerId, stack: this.rules.buyIn, invested: this.rules.buyIn + (this.rules.rake ?? 0), rebuys: 0 };
   }
 
   /** Leave the table. Returns the seat record so the session result keeps their net. */
@@ -72,11 +82,41 @@ export class Session {
     return s ? s.stack - s.invested : 0;
   }
 
+  /** Tournament level, from 0. Cash games stay at level 0. */
+  get level(): number {
+    const t = this.rules.tournament;
+    return t ? Math.min(t.levels.length - 1, Math.floor(this.handNo / t.handsPerLevel)) : 0;
+  }
+
+  /** Blinds for the next hand. */
+  get blinds(): [number, number] {
+    const t = this.rules.tournament;
+    return t ? t.levels[this.level] : [this.rules.sb, this.rules.bb];
+  }
+
+  /** Hands left before the blinds go up (tournaments). */
+  get handsToNextLevel(): number {
+    const t = this.rules.tournament;
+    return t ? t.handsPerLevel - (this.handNo % t.handsPerLevel) : 0;
+  }
+
+  /** A tournament is over when one player has every chip, or the last level has been played. */
+  get tournamentOver(): boolean {
+    const t = this.rules.tournament;
+    if (!t) return false;
+    return this.occupied().length <= 1 || this.handNo >= t.levels.length * t.handsPerLevel;
+  }
+
+  /** Busted players in the order they went out (first out first). */
+  readonly bustOrder: string[] = [];
+
   newHand(extra: Partial<HandConfig> = {}): Hand {
     if (this.current && !this.current.done) throw new Error('Hand in progress');
+    if (this.tournamentOver) throw new Error('The tournament is over');
     const seats = this.seats.map((s) => (s && s.stack > 0 ? { playerId: s.playerId, stack: s.stack } : null));
+    const [sb, bb] = this.blinds;
     this.current = new Hand({
-      sb: this.rules.sb, bb: this.rules.bb, seats, button: this.button,
+      sb, bb, seats, button: this.button,
       deckSeed: deriveSeed(this.seed, `deck:${this.handNo}`),
       sevenDeuceBounty: this.rules.sevenDeuceBounty,
       ...extra,
@@ -95,9 +135,9 @@ export class Session {
     for (const p of h.players) this.seats[p.seat]!.stack = p.stack;
 
     const report: FinishReport = { rebuys: [], debtsPaid: [] };
-    // Rebuys first, so bounty IOUs come out of the new chips.
+    // Rebuys first, so bounty IOUs come out of the new chips. Tournaments have none: a felted player is out.
     for (const s of this.seats) {
-      if (!s) continue;
+      if (!s || this.rules.tournament) continue;
       if (s.stack === 0 || s.stack < this.rules.rebuyBelow) {
         s.stack += this.rules.rebuyAmount;
         s.invested += this.rules.rebuyAmount;
@@ -116,6 +156,13 @@ export class Session {
       }
     }
 
+    if (this.rules.tournament) {
+      // Busted this hand (after bounties, which can't take a stack below zero).
+      for (const p of h.players) {
+        const s = this.seats[p.seat]!;
+        if (s.stack === 0 && !this.bustOrder.includes(s.playerId)) this.bustOrder.push(s.playerId);
+      }
+    }
     this.handNo++;
     this.moveButton();
     return report;

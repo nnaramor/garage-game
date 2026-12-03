@@ -4,7 +4,7 @@ import { drawOuts } from '../equity/outs';
 import type { HandRecord } from '../db/records';
 
 /** Rebuild a stored hand so it can be stepped through. Cards come from the record, not the seed. */
-export function replayHand(rec: HandRecord, sb = 1, bb = 2): Hand {
+export function replayHand(rec: HandRecord, sb = rec.sb ?? 1, bb = rec.bb ?? 2): Hand {
   const seats: ({ playerId: string; stack: number } | null)[] = new Array(9).fill(null);
   for (const p of rec.players) seats[p.seat] = { playerId: p.playerId, stack: p.startStack };
   return new Hand({

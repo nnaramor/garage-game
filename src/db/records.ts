@@ -25,6 +25,8 @@ export interface SessionRecord {
   sevenDeuceWins: Record<string, number>;
   /** Calls and folds after the flop, checked against ranges, stored for trends. */
   decisions?: { graded: number; right: number; cost: number; badCalls?: number; badFolds?: number };
+  /** Tourney nights: which season and night (0-based), how far it got, and who went out when (first out first). */
+  season?: { seasonId: string; night: number; endedLevel: number; bustOrder: string[]; winner: string | null };
 }
 
 export interface HandRecord {
@@ -44,6 +46,11 @@ export interface HandRecord {
   heroIdx: number;
   /** Each bot's state when the hand was dealt. */
   botStates: Record<string, string>;
+  /** Blinds for this hand. Missing on older records, which were all $1/$2. */
+  sb?: number;
+  bb?: number;
+  /** Played as part of a freezeout (bots play short stacks differently). */
+  tournament?: boolean;
   /** Instant-feedback verdicts on your actions, with the alternatives judged (for the bad-spots drill). */
   feedback?: import('../coach/instant').StoredFeedback[];
 }

@@ -26,6 +26,8 @@ export interface SessionSetup {
   /** How the table plays preflop. Default: home game. */
   style?: TableStyle['id'];
   seed?: number;
+  /** A tourney night of a season (the rules carry the freezeout and the rake). */
+  season?: { seasonId: string; night: number };
 }
 
 export interface StateChange {
@@ -109,6 +111,7 @@ export class GameController {
       net: {},
       rebuys: {},
       sevenDeuceWins: {},
+      ...(setup.season ? { season: { ...setup.season, endedLevel: 0, bustOrder: [], winner: null } } : {}),
     };
   }
 
@@ -185,7 +188,7 @@ export class GameController {
   /** Extra spot information for a bot's decision: its reads on you. */
   spotExtras(idx: number) {
     const id = this.hand!.players[idx].playerId;
-    return { reads: this.reads.get(id), heroIdx: this.heroIdx };
+    return { reads: this.reads.get(id), heroIdx: this.heroIdx, tournament: !!this.session.rules.tournament };
   }
 
   /** Did you just face a bet with a straight or flush draw? Used for the table's read on you. */
@@ -286,6 +289,9 @@ export class GameController {
       result: h.result,
       heroIdx: this.heroIdx,
       botStates: this.stateAtDeal,
+      sb: h.cfg.sb,
+      bb: h.cfg.bb,
+      ...(this.session.rules.tournament ? { tournament: true } : {}),
     };
     const rep = this.session.finishHand();
     for (const id of rep.rebuys) this.record.rebuys[id] = (this.record.rebuys[id] ?? 0) + 1;
@@ -294,8 +300,22 @@ export class GameController {
     return rec;
   }
 
+  /** Tourney nights: one player has every chip, or the last level is done. */
+  get tournamentOver(): boolean {
+    return this.session.tournamentOver;
+  }
+
   endSession(): SessionRecord {
     this.record.endedAt = new Date().toISOString();
+    if (this.record.season) {
+      const alive = this.session.seats.filter((s) => s && s.stack > 0);
+      this.record.season = {
+        ...this.record.season,
+        endedLevel: this.session.level + 1,
+        bustOrder: [...this.session.bustOrder],
+        winner: alive.length === 1 ? alive[0]!.playerId : null,
+      };
+    }
     return this.record;
   }
 

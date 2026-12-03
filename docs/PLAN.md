@@ -67,6 +67,16 @@ tests/        Vitest
    - The villain is carried in the seed (seed % number of villains, sorted by id), and fresh seeds are weighted toward players you've misread in "player" answers. Adding or removing a player shifts which villain an old review seed points to; it still builds a valid item.
    - Note on "never bluffs": with sliders alone the bot keeps a small bluffing frequency (bluff 1 is not zero). A player who truly never bluffs needs a quirk ("only raise with" made hands on the river); with one, the inferred range has exactly zero air after a river bet.
 
+10. Season mode, step 1 of 3: tourney nights — done.
+   - Fun nights (pick anyone, cash game) are unchanged. Tourney nights are a separate mode from the home screen.
+   - A season is 12 nights (January–December). Each night: you, 6 regulars from a seeded rotation that keeps everyone's night count within one of each other, and 2 strangers (not on the standings). Regulars are your real players (no stand-ins, strangers or special guests); with fewer than 6, stand-ins fill in.
+   - Each night is a $200 single-table freezeout with a $10 rake on top: blinds 1/2 rising every 12 hands through 20 levels (to 100/200), no rebuys, a felted player is out. It plays until one player has every chip, ends after level 20, or you end it; everyone still in cashes out their stack. Net = cash-out − $210. The 7-2 bounty still applies, paid in chips.
+   - If you bust, the rest of the night plays out instantly (about 15 ms a night) so everyone's net counts.
+   - Standings: everyone's total net, you included; the top 8 make the final table. Rake pool: about $1,080 a season, half to the season winner and half to the final-table winner (all of it to one player who wins both).
+   - Short stacks: in tournaments only, at 12 big blinds or less (the smaller of your stack and the biggest that can call) the bots shove or fold first in, and call, re-shove or fold facing a raise. Width depends on depth, seat and price, then looseness, aggression, stickiness and skill. It's inside `policy()`, so range reading sees it; probabilities are smooth so no hand is ever ruled out completely. Simulated: nights run a median of about 180 hands; about 1 in 15 reaches the level-20 cap.
+   - Hand records now store their blinds (older ones were all $1/$2) and a tournament flag, so replays and the post-session review are right for tourney hands.
+   - Next: step 2, the final table (top 8, same format) and the prize split; step 3, the casino event bought with the prize.
+
 `scripts/profile-report.ts` simulates the bots and prints how each profile actually plays (VPIP, PFR, aggression, win rate).
 
 ## Privacy: the table pack

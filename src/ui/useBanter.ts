@@ -8,6 +8,7 @@ export interface Bubble extends Said {
   leaving: boolean;
 }
 
+const MAX_BUBBLES = 3;
 const engines = new WeakMap<GameController, BanterEngine>();
 const engineFor = (g: GameController) => {
   let e = engines.get(g);
@@ -27,7 +28,14 @@ export function useBanter(game: GameController | null, hand: Hand | null, tick: 
   const add = useCallback((said: Said[], delay = 0) => {
     said.forEach((s, k) => {
       const show = window.setTimeout(() => {
-        setBubbles((bs) => [...bs.filter((b) => b.playerId !== s.playerId), { ...s, leaving: false }]);
+        let shown = true;
+        setBubbles((bs) => {
+          const others = bs.filter((b) => b.playerId !== s.playerId && !b.leaving);
+          // At most three people talking at once (your own lines always show).
+          if (s.playerId !== HERO && others.length >= MAX_BUBBLES) { shown = false; return bs; }
+          return [...bs.filter((b) => b.playerId !== s.playerId), { ...s, leaving: false }];
+        });
+        if (!shown) return;
         const life = Math.min(6000, 2600 + s.text.length * 45);
         timers.current.push(window.setTimeout(() => setBubbles((bs) => bs.map((b) => (b.id === s.id ? { ...b, leaving: true } : b))), life));
         timers.current.push(window.setTimeout(() => setBubbles((bs) => bs.filter((b) => b.id !== s.id)), life + 400));

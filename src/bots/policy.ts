@@ -31,6 +31,8 @@ export interface Spot {
   reads?: { drawChaser?: boolean };
   /** Your index in the hand, so reads apply only when you're in it. */
   heroIdx?: number;
+  /** A freezeout: short stacks play all-in or fold. */
+  tournament?: boolean;
 }
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -81,7 +83,57 @@ function preflopHistory(h: Hand): PreflopHistory {
   return { raises, limpers };
 }
 
+/** Below this many big blinds (the smaller of your stack and the biggest one that can call), it's all-in or fold. */
+export const SHORT_STACK_BB = 12;
+
+const sigmoid = (x: number) => 1 / (1 + Math.exp(-x));
+
+/**
+ * Short-stack tournament play, before the flop: shove or fold first in; call a shove (or re-shove) or fold
+ * when facing one. How wide depends on stack depth, seat and price, then on the sliders: looser and more
+ * aggressive players shove wider, sticky players call wider, skilled players weigh the price.
+ * Probabilities are smooth (no hard cutoffs) so reading a range backwards never rules a hand out completely.
+ */
+function shortStack(v: SliderValues, spot: Spot, hole: Card[], swagger: boolean): Dist | null {
+  const { hand, idx, legal, labels, bb } = spot;
+  const me = hand.players[idx];
+  const mine = me.stack + me.committed;
+  const biggestOther = Math.max(0, ...hand.players.map((p, i) => (i !== idx && !p.folded ? p.stack + p.committed : 0)));
+  const effBB = Math.min(mine, biggestOther) / bb;
+  if (effBB > SHORT_STACK_BB) return null;
+  const skillW = unit(v.skill);
+  const q = swagger ? 0 : percentiles(v.skill)[classOf(hole[0], hole[1])];
+  const temp = 0.02 + 0.05 * (1 - skillW); // low skill: fuzzier edges
+  const hist = preflopHistory(hand);
+  const allIn = legal.maxRaiseTo;
+
+  if (hist.raises === 0) {
+    // First in (limpers or not): shove range widens as the stack shrinks, and in late seats.
+    const label = labels[idx];
+    const seat = label === 'SB' ? 1.6 : OPEN_FACTOR[label] ?? 1;
+    const depth = clamp01(0.06 + (SHORT_STACK_BB - effBB) * 0.03);
+    const width = Math.min(0.75, depth * (1 + (seat - 1) * (0.4 + 0.6 * skillW)) * (0.64 + 0.04 * v.loose) * (0.8 + 0.04 * v.aggro) * (hist.limpers ? 0.85 : 1));
+    const pShove = sigmoid((width - q) / temp);
+    // Passive players sometimes limp a hand just outside their shoving range instead of folding it.
+    const pLimp = (1 - pShove) * (1 - unit(v.aggro)) * 0.4 * sigmoid((width * 1.6 - q) / temp);
+    return { fold: 1 - pShove - pLimp, passive: pLimp, aggressive: pShove, raiseTo: allIn, note: `short (${effBB.toFixed(0)} bb): shoves top ${(width * 100).toFixed(0)}%` };
+  }
+
+  // Facing a raise or a shove: call (or re-shove) when the price and the hand are right; no small raises.
+  const need = legal.callAmount / (hand.pot + legal.callAmount);
+  const sticky = 0.7 + 0.06 * v.sticky;
+  const byPrice = 0.04 + 0.35 * clamp01((0.5 - need) / 0.3);
+  const width = Math.min(0.7, (skillW * byPrice + (1 - skillW) * 0.14) * sticky);
+  const pIn = sigmoid((width - q) / temp);
+  const pReshove = legal.canRaise && allIn > hand.currentBet ? pIn * sigmoid((width * 0.35 - q) / temp) : 0;
+  return { fold: 1 - pIn, passive: pIn - pReshove, aggressive: pReshove, raiseTo: allIn, note: `short (${effBB.toFixed(0)} bb): calls top ${(width * 100).toFixed(0)}% for ${(need * 100).toFixed(0)}%` };
+}
+
 function preflop(v: SliderValues, spot: Spot, hole: Card[], swagger: boolean): Dist {
+  if (spot.tournament) {
+    const s = shortStack(v, spot, hole, swagger);
+    if (s) return s;
+  }
   const { hand, idx, legal, labels, bb } = spot;
   const me = hand.players[idx];
   const label = labels[idx];

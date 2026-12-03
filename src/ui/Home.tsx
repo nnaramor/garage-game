@@ -2,6 +2,7 @@ import { useApp } from '../store/app';
 import { backupNow } from '../db/backup';
 import { Btn } from './bits';
 import { BankCard } from './Bankroll';
+import { nextNight } from '../season/season';
 import { useState } from 'react';
 
 /** Something different under the title each time you open the app. */
@@ -15,7 +16,7 @@ const TAGLINES = [
 ];
 
 export function Home() {
-  const { go, profiles, backupDays, handsStored, persisted, game, updateReady } = useApp();
+  const { go, profiles, backupDays, handsStored, persisted, game, updateReady, season } = useApp();
   const nudge = handsStored >= 30 && (backupDays === null || backupDays >= 14);
   const [tagline] = useState(() => TAGLINES[Math.floor(Math.random() * TAGLINES.length)]);
   const onlyPlaceholders = profiles.every((p) => p.id.startsWith('ph_'));
@@ -58,6 +59,9 @@ export function Home() {
         ) : (
           <Btn kind="primary" className="h-16 text-lg" onClick={() => go('roster')}>Start a session</Btn>
         )}
+        <Btn onClick={() => go('season')}>
+          {season && nextNight(season) >= 0 ? `Tourney night: ${season.nights[nextNight(season)].month}` : season ? 'Season standings' : 'Tourney nights'}
+        </Btn>
         <div className="grid grid-cols-2 gap-3">
           <Btn onClick={() => go('drills')}>Drills</Btn>
           <Btn onClick={() => go('history')}>Hand history</Btn>

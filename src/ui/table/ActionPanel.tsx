@@ -8,8 +8,8 @@ import { recentActions, summaryFor } from './handView';
 import { Summary } from './Summary';
 import { feedbackLog } from '../../coach/instant';
 
-export function ActionPanel({ game, hand, heroTurn, ff, setFf, onNext, bump, beforeAct }: {
-  game: GameController; hand: Hand; heroTurn: boolean; ff: boolean; setFf: (v: boolean) => void; onNext: () => void; bump: () => void; beforeAct: (a: Action) => void;
+export function ActionPanel({ game, hand, heroTurn, ff, setFf, onNext, bump, beforeAct, onPlayOut }: {
+  game: GameController; hand: Hand; heroTurn: boolean; ff: boolean; setFf: (v: boolean) => void; onNext: () => void; bump: () => void; beforeAct: (a: Action) => void; onPlayOut: () => void;
 }) {
   const hi = game.heroIdx;
   const me = hi >= 0 ? hand.players[hi] : null;
@@ -35,12 +35,41 @@ export function ActionPanel({ game, hand, heroTurn, ff, setFf, onNext, bump, bef
     <div className="flex gap-1.5">{me.hole.map((c) => <CardFace key={c} c={c} size="lg" dim={me.folded} />)}</div>
   );
 
+  // Tourney nights: is the night over after this hand, and are you still in it?
+  const t = game.session.rules.tournament;
+  const aliveAfter = game.session.seats.filter((s) => {
+    if (!s) return false;
+    const p = hand.players.find((x) => x.playerId === s.playerId);
+    return (p ? p.stack : s.stack) > 0;
+  }).length;
+  const nightOver = !!t && hand.done && (aliveAfter <= 1 || game.session.handNo + 1 >= t.levels.length * t.handsPerLevel);
+  const heroOut = !!t && (hi < 0 || (hand.done && hand.players[hi].stack === 0));
+  const place = aliveAfter + 1;
+  const nth = (n: number) => `${n}${n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'}`;
+
   let body;
-  if (hand.done) {
+  if (t && hi < 0) {
+    body = (
+      <>
+        <div>
+          <p className="font-display text-lg font-semibold">You're out for the night.</p>
+          <p className="text-sm text-muted">The others play on. Their results count for the season, so the night has to finish.</p>
+        </div>
+        <div className="flex-1" />
+        <Btn kind="primary" className="h-14" onClick={onPlayOut}>Play out the rest of the night</Btn>
+      </>
+    );
+  } else if (hand.done) {
     body = (
       <>
         <Summary s={summaryFor(game, hand)} cards={cards} retro={checkpointRetro(hand)} feedback={feedbackLog.get(hand)} />
-        <Btn kind="primary" className="h-14 shrink-0" onClick={onNext}>Next hand</Btn>
+        {nightOver ? (
+          <Btn kind="primary" className="h-14 shrink-0" onClick={onNext}>See tonight's results</Btn>
+        ) : heroOut ? (
+          <Btn kind="primary" className="h-14 shrink-0" onClick={onPlayOut}>You finished {nth(place)}. Play out the rest</Btn>
+        ) : (
+          <Btn kind="primary" className="h-14 shrink-0" onClick={onNext}>Next hand</Btn>
+        )}
       </>
     );
   } else if (heroTurn && legal) {

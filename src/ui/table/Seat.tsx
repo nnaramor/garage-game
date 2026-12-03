@@ -33,7 +33,7 @@ export function Seat({ game, hand, idx, seatId, stack, xy, slot, shown, equity, 
   const badgeAt = xy[1] < 120 ? '-bottom-5' : '-top-5';
   const money = (
     <div className="tabular truncate font-display text-[11px] leading-[14px] text-muted">
-      ${stack}{equity !== null && !folded ? ` · ${Math.round(equity * 100)}%` : ''}
+      {stack === 0 && idx === undefined ? 'Out' : <>${stack}{equity !== null && !folded ? ` · ${Math.round(equity * 100)}%` : ''}</>}
     </div>
   );
 
