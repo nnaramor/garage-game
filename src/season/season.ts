@@ -6,7 +6,7 @@ import type { SessionRecord } from '../db/records';
  * Season mode ("tourney nights"): 12 monthly nights. Each night is you, six regulars on a rotation and two
  * strangers, playing a $200 single-table freezeout with a $10 rake. Your net for a night is what you cash
  * out minus $210. The rake pool is the prize: half to the season winner, half to the final-table winner
- * (all of it if one player wins both). The final table and the casino come later; this is the ledger.
+ * (all of it if one player wins both). The casino event the prize pays for comes later.
  */
 
 /** Blinds every 12 hands; the night ends after level 20 if nobody has every chip. */
@@ -56,6 +56,8 @@ export interface Season {
   /** The regulars this season rotates through. */
   regulars: string[];
   nights: SeasonNight[];
+  finalTable?: FinalTable;
+  prize?: Prize;
 }
 
 /**
@@ -131,3 +133,65 @@ export function standings(s: Season): Standing[] {
   });
   return rows.sort((a, b) => b.net - a.net || b.net / Math.max(1, b.nights) - a.net / Math.max(1, a.nights) || b.wins - a.wins || a.id.localeCompare(b.id));
 }
+
+// ───────────────────────── The final table ─────────────────────────
+
+/**
+ * After 12 nights the top 8 on the standings play a final table: same structure as a tourney night, but for
+ * the trip only (no buy-in, no rake, no 7-2 bounty; chips aren't dollars). Nothing carries over from the
+ * season. If it reaches the level cap, the chip leader wins.
+ */
+export const finalRules = (): SessionRules => ({ ...tourneyRules(0), rake: 0 });
+
+export interface FinalTable {
+  sessionId: string;
+  playedAt: string;
+  /** Finishing order: winner first. */
+  order: string[];
+  winner: string;
+  endedLevel: number;
+  /** You weren't in it; it played out without you. */
+  simulated: boolean;
+}
+
+export interface Prize {
+  pool: number;
+  seasonWinner: string;
+  finalWinner: string;
+  /** Who gets what: half each, or everything to one player who won both. */
+  shares: Record<string, number>;
+}
+
+/** Who plays the final table: the top 8 (fewer if the season had fewer players). */
+export const qualifiers = (s: Season) => standings(s).slice(0, FINAL_TABLE).map((r) => r.id);
+
+export function splitPrize(pool: number, seasonWinner: string, finalWinner: string): Prize {
+  const half = Math.floor(pool / 2);
+  const shares: Record<string, number> = seasonWinner === finalWinner ? { [seasonWinner]: pool } : { [seasonWinner]: pool - half, [finalWinner]: half };
+  return { pool, seasonWinner, finalWinner, shares };
+}
+
+/** Finishing order from a final-table session: still standing by stack, then busted players, last out first. */
+export function finishOrder(rec: SessionRecord): string[] {
+  const s = rec.season!;
+  const standing = s.standing ?? (s.winner ? [s.winner] : []);
+  return [...standing, ...[...s.bustOrder].reverse().filter((id) => !standing.includes(id))];
+}
+
+export function recordFinal(s: Season, rec: SessionRecord): Season {
+  // Players still standing are ordered by chips; equal stacks go to the higher season standing.
+  const rank = new Map(standings(s).map((r, i) => [r.id, i]));
+  const raw = finishOrder(rec);
+  const standingIds = rec.season?.standing ?? [];
+  const standingSorted = [...standingIds].sort((a, b) => (rec.net[b] ?? 0) - (rec.net[a] ?? 0) || (rank.get(a) ?? 99) - (rank.get(b) ?? 99));
+  const order = [...standingSorted, ...raw.filter((id) => !standingIds.includes(id))];
+  const winner = order[0];
+  const finalTable: FinalTable = {
+    sessionId: rec.id, playedAt: rec.endedAt ?? rec.startedAt, order, winner,
+    endedLevel: rec.season?.endedLevel ?? 0, simulated: !rec.seats.includes('hero'),
+  };
+  return { ...s, finalTable, prize: splitPrize(rakePool(s), standings(s)[0].id, winner) };
+}
+
+/** Where the season is: still playing nights, final table due, or all done. */
+export const seasonStage = (s: Season): 'nights' | 'final' | 'done' => (!seasonDone(s) ? 'nights' : s.finalTable ? 'done' : 'final');

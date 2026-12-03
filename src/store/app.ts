@@ -10,7 +10,7 @@ import type { AnswerRecord } from '../training/skills';
 import { applySession, freshBankroll, resetBankroll, type Bankroll, type BankEvent } from '../bankroll/bankroll';
 import { guestIsCurrent, guestProfile } from '../bankroll/guest';
 import { HERO } from '../game/controller';
-import { newSeason, nextNight, recordNight, tourneyRules, type Season } from '../season/season';
+import { NIGHTS, finalRules, newSeason, nextNight, qualifiers, recordFinal, recordNight, tourneyRules, type Season } from '../season/season';
 import type { InfoMode } from '../db/records';
 
 export type Screen = 'home' | 'season' | 'roster' | 'table' | 'results' | 'players' | 'data' | 'progress' | 'hero' | 'broke' | 'editor' | 'logHand' | 'luck' | 'drills' | 'history' | 'leaks';
@@ -95,6 +95,10 @@ interface AppState {
   playSeasonNight(mode: InfoMode): void;
   /** You're out (or done watching): the bots play the night to the end, then the results. */
   playOutNight(): Promise<void>;
+  /** After 12 nights: sit down at the final table (if you made the top 8). */
+  playFinalTable(mode: InfoMode): void;
+  /** You didn't make it: the final table plays out without you. */
+  simulateFinalTable(): Promise<void>;
 }
 
 /** The regulars a season rotates through: your real players (no stand-ins, strangers or special guests). */
@@ -133,7 +137,8 @@ export const useApp = create<AppState>((set, get) => ({
     // Lifetime money, including any session the app was closed in before it was ended.
     let bank = ((await db.settings.get('bankroll'))?.value as Bankroll | undefined) ?? freshBankroll();
     for (const s of await db.sessions.orderBy('startedAt').toArray()) {
-      if (s.hands > 0 && !bank.settled.includes(s.id)) bank = applySession(bank, s.id, s.net[HERO] ?? 0, s.endedAt ?? s.startedAt).next;
+      // Final tables are played for the trip, not money: they never touch your lifetime total.
+      if (s.hands > 0 && !s.season?.final && !bank.settled.includes(s.id)) bank = applySession(bank, s.id, s.net[HERO] ?? 0, s.endedAt ?? s.startedAt).next;
     }
     await db.settings.put({ key: 'bankroll', value: bank });
     if (bank.guestUnlocked) {
@@ -211,6 +216,12 @@ export const useApp = create<AppState>((set, get) => ({
   },
 
   async startSeason() {
+    const old = get().season;
+    if (old) {
+      // Keep finished (or abandoned) seasons for the record.
+      const history = ((await db.settings.get('seasonHistory'))?.value as Season[] | undefined) ?? [];
+      await db.settings.put({ key: 'seasonHistory', value: [...history, old] });
+    }
     const s = newSeason(seasonRegulars(get().profiles), Date.now() % 2 ** 31);
     await db.settings.put({ key: 'season', value: s });
     set({ season: s });
@@ -228,6 +239,29 @@ export const useApp = create<AppState>((set, get) => ({
     });
     game.startHand();
     set({ game, screen: 'table', tick: get().tick + 1 });
+  },
+
+  playFinalTable(mode) {
+    const s = get().season;
+    if (!s || nextNight(s) >= 0 || s.finalTable) return;
+    const q = qualifiers(s);
+    if (!q.includes(HERO)) return;
+    const game = new GameController(get().profiles, {
+      roster: q.filter((id) => id !== HERO), neighbors: 0, mode, style: 'garage', rules: finalRules(), season: { seasonId: s.id, night: NIGHTS, final: true },
+    });
+    game.startHand();
+    set({ game, screen: 'table', tick: get().tick + 1 });
+  },
+
+  async simulateFinalTable() {
+    const s = get().season;
+    if (!s || nextNight(s) >= 0 || s.finalTable || get().game) return;
+    const q = qualifiers(s);
+    const game = new GameController(get().profiles, {
+      roster: q.filter((id) => id !== HERO), neighbors: 0, mode: 'blind', style: 'garage', rules: finalRules(), season: { seasonId: s.id, night: NIGHTS, final: true }, noHero: !q.includes(HERO),
+    });
+    set({ game });
+    await get().playOutNight();
   },
 
   async playOutNight() {
@@ -259,9 +293,14 @@ export const useApp = create<AppState>((set, get) => ({
     await db.sessions.put(record);
     const s = get().season;
     if (record.season && s && s.id === record.season.seasonId) {
-      const next = recordNight(s, record.season.night, record);
+      const next = record.season.final ? recordFinal(s, record) : recordNight(s, record.season.night, record);
       await db.settings.put({ key: 'season', value: next });
       set({ season: next });
+    }
+    if (record.season?.final) {
+      // Played for the trip, not money.
+      set({ results: { record, game }, game: null, screen: 'results', handsStored: await db.hands.count() });
+      return;
     }
     const before = get().bankroll;
     const { next, events } = applySession(before, record.id, record.net[HERO] ?? 0);

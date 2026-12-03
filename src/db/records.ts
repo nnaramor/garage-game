@@ -26,7 +26,7 @@ export interface SessionRecord {
   /** Calls and folds after the flop, checked against ranges, stored for trends. */
   decisions?: { graded: number; right: number; cost: number; badCalls?: number; badFolds?: number };
   /** Tourney nights: which season and night (0-based), how far it got, and who went out when (first out first). */
-  season?: { seasonId: string; night: number; endedLevel: number; bustOrder: string[]; winner: string | null };
+  season?: { seasonId: string; night: number; final?: boolean; endedLevel: number; bustOrder: string[]; winner: string | null; standing?: string[] };
 }
 
 export interface HandRecord {

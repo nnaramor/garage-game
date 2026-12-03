@@ -159,3 +159,49 @@ test('a season: tourney night, end the night, standings move on to the next mont
   await expect(page.getByRole('button', { name: "Play February's night" })).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+/** A season with all 12 nights played, written straight into the app's storage. You're last in the standings. */
+async function plantFinishedSeason(page: Page) {
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Start a session' })).toBeVisible();
+  await page.evaluate(async () => {
+    const regs = ['ph_alex', 'ph_sam', 'ph_jordan', 'ph_casey', 'ph_riley', 'ph_morgan', 'ph_taylor', 'ph_jamie'];
+    const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    const nights = months.map((month, i) => {
+      const lineup = regs.filter((_, k) => (k + i) % 4 !== 0).slice(0, 6);
+      const net: Record<string, number> = Object.fromEntries(lineup.map((id, k) => [id, (k + 1) * 10]));
+      net.hero = -210;
+      return { month, lineup, sessionId: `planted_${i}`, playedAt: '2026-01-01', net, rake: 90, winner: null, endedLevel: 20, bustOrder: [] };
+    });
+    const season = { id: 'season_planted', name: '2026 season', startedAt: '2026-01-01', seed: 1, regulars: regs, nights };
+    await new Promise<void>((resolve, reject) => {
+      const req = indexedDB.open('garage-game');
+      req.onsuccess = () => {
+        const tx = req.result.transaction('settings', 'readwrite');
+        tx.objectStore('settings').put({ key: 'season', value: season });
+        tx.oncomplete = () => { req.result.close(); resolve(); };
+        tx.onerror = () => reject(tx.error);
+      };
+      req.onerror = () => reject(req.error);
+    });
+  });
+  await page.reload();
+}
+
+test('after 12 nights the final table plays out without you and the pot is split', async ({ page }) => {
+  const errors = watch(page);
+  await plantFinishedSeason(page);
+  await page.getByRole('button', { name: 'Season: the final table' }).click();
+  await expect(page.getByText('FINAL TABLE').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Play out the final table' }).click();
+  await expect(page.getByRole('heading', { name: 'Final table' })).toBeVisible();
+  await expect(page.getByText(/wins? the final table\./)).toBeVisible();
+  await expect(page.getByText(/toward a casino buy-in/).first()).toBeVisible();
+  await page.getByRole('button', { name: 'Season wrap-up' }).click();
+  await expect(page.getByText('SEASON COMPLETE')).toBeVisible();
+  await expect(page.getByText(/1st · /)).toBeVisible();
+  // Your lifetime money didn't move: the final table is played for the trip.
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(page.getByText('$0', { exact: true }).first()).toBeVisible();
+  expect(errors).toEqual([]);
+});

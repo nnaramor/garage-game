@@ -9,7 +9,7 @@ import { makeProfile, sliders } from '../src/profiles/build';
 import { sliderValues } from '../src/profiles/build';
 import { placeholderProfiles } from '../src/profiles/placeholders';
 import { replayHand } from '../src/hero/stats';
-import { NIGHTS, TOURNEY_BUY_IN, TOURNEY_RAKE, newSeason, nextNight, rakePool, recordNight, rotation, standings, tourneyRules } from '../src/season/season';
+import { NIGHTS, TOURNEY_BUY_IN, TOURNEY_RAKE, finalRules, finishOrder, newSeason, nextNight, qualifiers, rakePool, recordFinal, recordNight, rotation, seasonStage, splitPrize, standings, tourneyRules } from '../src/season/season';
 
 describe('freezeout sessions', () => {
   const roster = [{ playerId: 'a', seat: 0 }, { playerId: 'b', seat: 3 }, { playerId: 'c', seat: 6 }];
@@ -120,5 +120,69 @@ describe('the season', () => {
     expect(st[0]).toMatchObject({ id: lineup[0], net: 1590, nights: 1, wins: 1 });
     expect(st.find((x) => x.id === HERO)).toMatchObject({ net: -210, nights: 1 });
     expect(st.find((x) => !lineup.includes(x.id) && x.id !== HERO)).toMatchObject({ net: 0, nights: 0 });
+  });
+});
+
+describe('the final table', () => {
+  const regs = Array.from({ length: 15 }, (_, i) => `r${i}`);
+
+  it('splits the pot: half each, or all of it to one player who wins both', () => {
+    expect(splitPrize(1080, 'a', 'b').shares).toEqual({ a: 540, b: 540 });
+    expect(splitPrize(1080, 'a', 'a').shares).toEqual({ a: 1080 });
+    expect(splitPrize(1075, 'a', 'b').shares).toEqual({ a: 538, b: 537 });
+  });
+
+  it('the top 8 qualify', () => {
+    let s = newSeason(regs, 3);
+    s = { ...s, nights: s.nights.map((n, i) => ({ ...n, sessionId: `x${i}`, rake: 90, net: Object.fromEntries([...n.lineup, HERO].map((id, k) => [id, (k - 3) * 10 + i])) })) };
+    expect(qualifiers(s)).toEqual(standings(s).slice(0, 8).map((r) => r.id));
+    expect(seasonStage(s)).toBe('final');
+  });
+
+  it('plays out without you, crowns a winner, and pays the prize', () => {
+    const ps = placeholderProfiles();
+    const ids = ps.map((p) => p.id);
+    let s = newSeason(ids, 5);
+    s = { ...s, nights: s.nights.map((n, i) => ({ ...n, sessionId: `x${i}`, rake: 90, net: Object.fromEntries(n.lineup.map((id, k) => [id, k * 10 - 20])) })) };
+    const q = qualifiers(s).filter((id) => id !== HERO);
+    const g = new GameController(ps, { roster: q, neighbors: 0, mode: 'blind', rules: finalRules(), seed: 12, season: { seasonId: s.id, night: 12, final: true }, noHero: true });
+    expect(g.session.seats.some((x) => x?.playerId === HERO)).toBe(false);
+    while (!g.tournamentOver) { const h = g.startHand(); while (!h.done) g.botStep(); g.finishHand(); }
+    const rec = g.endSession();
+    expect(rec.season!.winner).toBeTruthy();
+    const done = recordFinal(s, rec);
+    expect(done.finalTable!.simulated).toBe(true);
+    expect(done.finalTable!.order).toHaveLength(q.length);
+    expect(done.finalTable!.order[0]).toBe(rec.season!.winner);
+    expect(Object.values(done.prize!.shares).reduce((a, b) => a + b, 0)).toBe(rakePool(s));
+    expect(seasonStage(done)).toBe('done');
+  });
+
+  it('ended early, the chip leader wins and the rest follow by stack', () => {
+    const ps = placeholderProfiles().slice(0, 4);
+    const g = new GameController(ps, { roster: ps.map((p) => p.id), neighbors: 0, mode: 'blind', rules: finalRules(), seed: 2, season: { seasonId: 's', night: 12, final: true } });
+    for (let n = 0; n < 6; n++) { const h = g.startHand(); while (!h.done) { if (g.isHeroTurn()) g.heroAct({ type: 'fold' }); else g.botStep(); } g.finishHand(); }
+    const rec = g.endSession();
+    const order = finishOrder(rec);
+    const stack = (id: string) => g.session.seatOf(id)!.stack;
+    expect(rec.season!.winner).toBe(order[0]);
+    const standing = order.filter((id) => stack(id) > 0);
+    for (let k = 1; k < standing.length; k++) expect(stack(standing[k - 1])).toBeGreaterThanOrEqual(stack(standing[k]));
+    expect(finalRules().rake).toBe(0);
+    expect(finalRules().sevenDeuceBounty).toBe(0);
+  });
+});
+
+describe('final table ties', () => {
+  it('ended with equal stacks, the higher season standing wins', () => {
+    const ps = placeholderProfiles().slice(0, 4);
+    const ids = ps.map((p) => p.id);
+    let s = newSeason(ids, 9);
+    s = { ...s, nights: s.nights.map((n, i) => ({ ...n, sessionId: `x${i}`, rake: 90, net: { ...Object.fromEntries(n.lineup.map((id) => [id, id === 'ph_casey' ? 50 : -50])), [HERO]: -10 } })) };
+    const g = new GameController(ps, { roster: ids, neighbors: 0, mode: 'blind', rules: finalRules(), seed: 4, season: { seasonId: s.id, night: 12, final: true } });
+    const rec = g.endSession(); // ended before a single hand: everyone still has 200
+    const done = recordFinal(s, rec);
+    expect(done.finalTable!.winner).toBe('ph_casey');
+    expect(done.finalTable!.order[1]).toBe(HERO);
   });
 });

@@ -26,8 +26,10 @@ export interface SessionSetup {
   /** How the table plays preflop. Default: home game. */
   style?: TableStyle['id'];
   seed?: number;
-  /** A tourney night of a season (the rules carry the freezeout and the rake). */
-  season?: { seasonId: string; night: number };
+  /** A tourney night of a season (the rules carry the freezeout and the rake), or its final table. */
+  season?: { seasonId: string; night: number; final?: boolean };
+  /** Bots only (a final table you didn't make): you don't sit down. */
+  noHero?: boolean;
 }
 
 export interface StateChange {
@@ -82,7 +84,7 @@ export class GameController {
 
     // Random seating; empty seats stay empty.
     const seats: (string | null)[] = new Array(9).fill(null);
-    const ids = [HERO, ...chosen.map((p) => p.id)];
+    const ids = setup.noHero ? chosen.map((p) => p.id) : [HERO, ...chosen.map((p) => p.id)];
     const order = [...Array(9).keys()].sort(() => rng.next() - 0.5);
     ids.forEach((id, k) => (seats[order[k]] = id));
 
@@ -308,12 +310,15 @@ export class GameController {
   endSession(): SessionRecord {
     this.record.endedAt = new Date().toISOString();
     if (this.record.season) {
-      const alive = this.session.seats.filter((s) => s && s.stack > 0);
+      // A final table always crowns someone: at the level cap the chip leader wins.
+      const alive = this.session.seats.filter((s) => s && s.stack > 0).sort((a, b) => b!.stack - a!.stack);
       this.record.season = {
         ...this.record.season,
         endedLevel: this.session.level + 1,
         bustOrder: [...this.session.bustOrder],
-        winner: alive.length === 1 ? alive[0]!.playerId : null,
+        winner: alive.length === 1 || (this.record.season.final && alive.length) ? alive[0]!.playerId : null,
+        // Still standing at the end, biggest stack first (for a final table's finishing order).
+        standing: alive.map((s) => s!.playerId),
       };
     }
     return this.record;

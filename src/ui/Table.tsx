@@ -84,6 +84,7 @@ export function Table() {
           onClose={() => setMenu(false)}
           onHome={() => { setMenu(false); go('home'); }}
           tourney={!!game.session.rules.tournament}
+          final={!!game.record.season?.final}
           onEnd={() => { setMenu(false); void endSession(); }}
         />
       )}

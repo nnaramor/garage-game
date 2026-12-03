@@ -2,14 +2,14 @@ import { useState } from 'react';
 import { useApp, seasonRegulars } from '../store/app';
 import type { InfoMode } from '../db/records';
 import { HERO } from '../game/controller';
-import { FINAL_TABLE, NIGHTS, STRANGERS_PER_NIGHT, TOURNEY_BUY_IN, TOURNEY_RAKE, nextNight, rakePool, seasonDone, standings, type Season as SeasonT } from '../season/season';
+import { FINAL_TABLE, NIGHTS, STRANGERS_PER_NIGHT, TOURNEY_BUY_IN, TOURNEY_RAKE, nextNight, qualifiers, rakePool, seasonStage, standings, type Season as SeasonT } from '../season/season';
 import { Btn, Screen, signed } from './bits';
 
 const MODES: [InfoMode, string][] = [['blind', 'Blind'], ['readcheck', 'Read-check'], ['open', 'Open']];
 
 /** Tourney nights: the season's next night, the standings, and the nights so far. */
 export function Season() {
-  const { go, season, profiles, startSeason, playSeasonNight, game } = useApp();
+  const { go, season, profiles, startSeason, playSeasonNight, playFinalTable, simulateFinalTable, game } = useApp();
   const [mode, setMode] = useState<InfoMode>('readcheck');
   const name = (id: string) => (id === HERO ? 'You' : profiles.find((p) => p.id === id)?.name ?? 'Someone');
 
@@ -33,11 +33,11 @@ export function Season() {
   }
 
   const n = nextNight(season);
-  const done = seasonDone(season);
-  const st = standings(season);
+  const stage = seasonStage(season);
+  const done = stage !== 'nights';
   const pool = rakePool(season);
   return (
-    <Screen title={season.name} kicker={done ? 'SEASON COMPLETE' : `NIGHT ${n + 1} OF ${NIGHTS}`} back={() => go('home')}>
+    <Screen title={season.name} kicker={stage === 'done' ? 'SEASON COMPLETE' : stage === 'final' ? 'FINAL TABLE' : `NIGHT ${n + 1} OF ${NIGHTS}`} back={() => go('home')}>
       {!done && !game && (
         <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4">
           <div>
@@ -56,15 +56,15 @@ export function Season() {
       {!done && game && (
         <p className="rounded-xl border border-line bg-surface p-4 text-sm text-muted">A game is in progress. Finish it (or end it from the table menu) before the next tourney night.</p>
       )}
-      {done && (
-        <p className="rounded-xl border border-gold-line bg-gold-tint p-4 text-sm leading-5 text-gold-ink">
-          {name(st[0].id)} wins the season. The final table for the top {FINAL_TABLE} and the casino trip come in the next update.
-        </p>
+      {stage === 'final' && !game && <FinalTableCard season={season} name={name} mode={mode} setMode={setMode} play={playFinalTable} watch={() => void simulateFinalTable()} />}
+      {stage === 'final' && game && (
+        <p className="rounded-xl border border-line bg-surface p-4 text-sm text-muted">A game is in progress. Finish it (or end it from the table menu) before the final table.</p>
       )}
+      {stage === 'done' && <Champions season={season} name={name} />}
 
       <Standings season={season} name={name} />
 
-      <p className="text-sm text-muted">Pot for the trip: <b className="text-ink">${pool}</b>. Half to the season winner, half to the final-table winner.</p>
+      {stage !== 'done' && <p className="text-sm text-muted">Pot for the trip: <b className="text-ink">${pool}</b>. Half to the season winner, half to the final-table winner (all of it if one player wins both).</p>}
 
       {season.nights.some((x) => x.sessionId) && (
         <section>
@@ -82,8 +82,67 @@ export function Season() {
           </ul>
         </section>
       )}
-      {done && <Btn onClick={() => { if (window.confirm('Start a new season? This one stays in your backups but leaves this screen.')) void startSeason(); }}>Start a new season</Btn>}
+      {stage === 'done' && <Btn onClick={() => { if (window.confirm('Start a new season? This one stays in your backups but leaves this screen.')) void startSeason(); }}>Start a new season</Btn>}
     </Screen>
+  );
+}
+
+const ord = (k: number) => `${k}${k === 1 ? 'st' : k === 2 ? 'nd' : k === 3 ? 'rd' : 'th'}`;
+
+function FinalTableCard({ season, name, mode, setMode, play, watch }: { season: SeasonT; name: (id: string) => string; mode: InfoMode; setMode: (m: InfoMode) => void; play: (m: InfoMode) => void; watch: () => void }) {
+  const q = qualifiers(season);
+  const st = standings(season);
+  const mine = st.findIndex((r) => r.id === HERO) + 1;
+  const inIt = q.includes(HERO);
+  return (
+    <section className="flex flex-col gap-3 rounded-xl border border-gold-line bg-surface p-4">
+      <div>
+        <p className="kicker">FINAL TABLE</p>
+        <p className="mt-1 text-[15px] leading-6">{q.map(name).join(', ')}.</p>
+        <p className="mt-1 text-xs leading-4 text-muted">
+          Played for the trip: no buy-in, everyone starts with 200 chips, and nothing carries over from the season. If it reaches level 20, the chip leader wins. {name(st[0].id)} already has the season half of the pot.
+        </p>
+      </div>
+      {inIt ? (
+        <>
+          <div className="grid grid-cols-3 gap-2" role="group" aria-label="Mode">
+            {MODES.map(([id, label]) => (
+              <button key={id} onClick={() => setMode(id)} aria-pressed={mode === id} className="seg h-11 rounded-xl font-display text-sm font-semibold">{label}</button>
+            ))}
+          </div>
+          <Btn kind="primary" className="h-14" onClick={() => play(mode)}>Play the final table</Btn>
+        </>
+      ) : (
+        <>
+          <p className="text-sm">You finished {ord(mine)} in the standings, outside the top {FINAL_TABLE}. The final table plays without you.</p>
+          <Btn kind="primary" className="h-14" onClick={watch}>Play out the final table</Btn>
+        </>
+      )}
+    </section>
+  );
+}
+
+function Champions({ season, name }: { season: SeasonT; name: (id: string) => string }) {
+  const f = season.finalTable!;
+  const p = season.prize!;
+  const mine = p.shares[HERO] ?? 0;
+  return (
+    <section className="flex flex-col gap-3 rounded-xl border border-gold-line bg-gold-tint p-4 text-sm leading-5 text-gold-ink">
+      <p className="font-display text-lg font-semibold text-ink">
+        {p.seasonWinner === p.finalWinner ? `${name(p.seasonWinner)} wins both, and the whole $${p.pool}.` : `${name(p.seasonWinner)} wins the season; ${name(p.finalWinner)} wins the final table.`}
+      </p>
+      <ul className="flex flex-col gap-0.5">
+        {Object.entries(p.shares).map(([id, amt]) => <li key={id}>{name(id)}: ${amt} toward a casino buy-in.</li>)}
+      </ul>
+      {mine > 0 && <p className="font-semibold text-ink">That's you: ${mine} for the casino. The casino event is the next update; your buy-in will be waiting.</p>}
+      <div>
+        <p className="kicker mb-1">FINAL TABLE{f.simulated ? ' (WITHOUT YOU)' : ''}</p>
+        <ol className="flex flex-col gap-0.5">
+          {f.order.map((id, k) => <li key={id} className={id === HERO ? 'font-semibold text-ink' : ''}>{ord(k + 1)} · {name(id)}</li>)}
+        </ol>
+        <p className="mt-1 text-xs text-muted">{f.endedLevel >= 20 && f.order.length > 1 ? 'Reached level 20; the chip leader took it.' : `Over at level ${f.endedLevel}.`}</p>
+      </div>
+    </section>
   );
 }
 

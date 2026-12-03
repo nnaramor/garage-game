@@ -17,8 +17,19 @@ export function Results() {
   const bots = [...game.runtimes.keys()];
 
   return (
-    <Screen title={record.season && season ? `${season.nights[record.season.night]?.month ?? 'Tourney'} night` : 'Session results'} kicker={`${record.hands} HANDS`} back={() => go('home')}>
-      {record.season && season && (
+    <Screen title={record.season?.final ? 'Final table' : record.season && season ? `${season.nights[record.season.night]?.month ?? 'Tourney'} night` : 'Session results'} kicker={`${record.hands} HANDS`} back={() => go('home')}>
+      {record.season?.final && season?.finalTable && season.prize && (
+        <section className="flex flex-col gap-2 rounded-xl border border-gold-line bg-gold-tint p-4 text-sm leading-5 text-gold-ink">
+          <p className="font-display text-lg font-semibold text-ink">{game.nameOf(season.finalTable.winner)} {season.finalTable.winner === HERO ? 'win' : 'wins'} the final table.</p>
+          <ol className="flex flex-col gap-0.5">
+            {season.finalTable.order.map((id, k) => <li key={id} className={id === HERO ? 'font-semibold text-ink' : ''}>{k + 1}. {game.nameOf(id)}</li>)}
+          </ol>
+          <p>{Object.entries(season.prize.shares).map(([id, amt]) => `${game.nameOf(id) === id ? profiles.find((p) => p.id === id)?.name ?? id : game.nameOf(id)}: $${amt}`).join(' · ')} toward a casino buy-in.</p>
+          <p className="text-xs text-muted">Played for the trip, so your lifetime money doesn't change.</p>
+          <Btn onClick={() => go('season')}>Season wrap-up</Btn>
+        </section>
+      )}
+      {record.season && !record.season.final && season && (
         <section className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-4 text-sm leading-5">
           <p className="font-semibold">{record.season.winner ? `${game.nameOf(record.season.winner)} took every chip.` : `Ended at level ${record.season.endedLevel}; everyone cashed out their stack.`}</p>
           <p className="text-muted">Net here is what each player cashed out minus the $200 buy-in and $10 for the trip.</p>
@@ -26,7 +37,7 @@ export function Results() {
           <Btn onClick={() => go('season')}>Full standings</Btn>
         </section>
       )}
-      <ol className="flex flex-col divide-y divide-raised-2 rounded-xl border border-line bg-surface">
+      {!record.season?.final && <ol className="flex flex-col divide-y divide-raised-2 rounded-xl border border-line bg-surface">
         {rows.map(([id, net]) => (
           <li key={id} className={`flex min-h-12 items-center justify-between px-3 ${id === HERO ? 'bg-raised' : ''}`}>
             <span className="font-semibold">{game.nameOf(id)}</span>
@@ -37,9 +48,9 @@ export function Results() {
             </span>
           </li>
         ))}
-      </ol>
+      </ol>}
 
-      <BankNote />
+      {!record.season?.final && <BankNote />}
 
       <Assessment record={record} game={game} />
 

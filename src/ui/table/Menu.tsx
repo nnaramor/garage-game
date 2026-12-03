@@ -1,8 +1,8 @@
 import { useApp, type Speed } from '../../store/app';
 import { Btn } from '../bits';
 
-export function Menu({ speed, fourColor, onSpeed, onFourColor, onClose, onHome, onEnd, tourney }: {
-  speed: Speed; fourColor: boolean; onSpeed: (s: Speed) => void; onFourColor: (v: boolean) => void; onClose: () => void; onHome: () => void; onEnd: () => void; tourney?: boolean;
+export function Menu({ speed, fourColor, onSpeed, onFourColor, onClose, onHome, onEnd, tourney, final }: {
+  speed: Speed; fourColor: boolean; onSpeed: (s: Speed) => void; onFourColor: (v: boolean) => void; onClose: () => void; onHome: () => void; onEnd: () => void; tourney?: boolean; final?: boolean;
 }) {
   const autoNext = useApp((st) => st.settings.autoNext);
   const freq = useApp((st) => st.settings.checkpointFreq);
@@ -53,7 +53,7 @@ export function Menu({ speed, fourColor, onSpeed, onFourColor, onClose, onHome, 
           <input type="checkbox" checked={banterOn} onChange={(e) => void setSettings({ banter: e.target.checked })} className="h-6 w-6 accent-gold" />
         </label>
         <Btn onClick={onHome}>Pause and go home</Btn>
-        <Btn kind="primary" onClick={onEnd}>{tourney ? 'End the night: everyone cashes out' : 'End session and see results'}</Btn>
+        <Btn kind="primary" onClick={onEnd}>{final ? 'End it now: the chip leader wins' : tourney ? 'End the night: everyone cashes out' : 'End session and see results'}</Btn>
       </div>
     </div>
   );

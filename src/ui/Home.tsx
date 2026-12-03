@@ -60,7 +60,7 @@ export function Home() {
           <Btn kind="primary" className="h-16 text-lg" onClick={() => go('roster')}>Start a session</Btn>
         )}
         <Btn onClick={() => go('season')}>
-          {season && nextNight(season) >= 0 ? `Tourney night: ${season.nights[nextNight(season)].month}` : season ? 'Season standings' : 'Tourney nights'}
+          {season && nextNight(season) >= 0 ? `Tourney night: ${season.nights[nextNight(season)].month}` : season && !season.finalTable ? 'Season: the final table' : season ? 'Season standings' : 'Tourney nights'}
         </Btn>
         <div className="grid grid-cols-2 gap-3">
           <Btn onClick={() => go('drills')}>Drills</Btn>
