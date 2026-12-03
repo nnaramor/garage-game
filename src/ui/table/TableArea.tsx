@@ -7,23 +7,28 @@ import { ChipPile } from './Chips';
 import { SLOTS, POT_SPOT, betSpot, dealerSpot, pct } from './geometry';
 import { shownCards, summaryFor, wonAmount } from './handView';
 import { Seat } from './Seat';
+import { runoutEquity, tabled } from './runout';
 import { SpeechBubble } from './SpeechBubble';
 
 interface Flight { id: number; from: [number, number]; to: [number, number]; amount: number; delay: number }
 
-export function TableArea({ game, hand, tick, bubbles, onHeroTap }: { game: GameController; hand: Hand; tick: number; bubbles: Bubble[]; onHeroTap?: () => void }) {
+export function TableArea({ game, hand, tick, bubbles, onHeroTap, boardCount = hand.board.length, revealing = false }: { game: GameController; hand: Hand; tick: number; bubbles: Bubble[]; onHeroTap?: () => void; boardCount?: number; revealing?: boolean }) {
   const heroSeat = game.heroSeat;
   const shown = shownCards(hand);
   const open = game.mode === 'open';
-  const equity = useMemo(() => (open && !hand.done ? game.liveEquity() : null), [open, game, hand, hand.done, hand.board.length, hand.live.length, tick]); // eslint-disable-line react-hooks/exhaustive-deps
+  const liveEq = useMemo(() => (open && !hand.done ? game.liveEquity() : null), [open, game, hand, hand.done, hand.board.length, hand.live.length, tick]); // eslint-disable-line react-hooks/exhaustive-deps
+  // During an all-in run-out the hands are face up, so everyone's chance shows street by street.
+  const runEq = useMemo(() => (revealing ? runoutEquity(hand, boardCount) : null), [revealing, hand, boardCount]);
+  const equity = runEq ? hand.players.map((_, i) => runEq.get(i) ?? 0) : liveEq;
+  if (revealing) for (const i of tabled(hand)) if (!shown.has(i)) shown.set(i, hand.players[i].hole);
   const potBehind = hand.pot - hand.players.reduce((s, p) => s + p.committed, 0);
   const potTotal = hand.done ? hand.result!.pots.reduce((t, p) => t + p.amount, 0) : potBehind;
   const byseat = new Map(hand.players.map((p, i) => [p.seat, i]));
-  const winning = hand.done && hand.result!.showdown ? summaryFor(game, hand).winningCards : null;
+  const winning = hand.done && !revealing && hand.result!.showdown ? summaryFor(game, hand).winningCards : null;
   const btnSlot = (hand.players[hand.btnIdx].seat - heroSeat + 9) % 9;
   const scale = useFitScale();
   const slotOf = (seat: number) => (seat - heroSeat + 9) % 9;
-  const flights = useChipFlights(hand, tick, slotOf);
+  const flights = useChipFlights(hand, tick, slotOf, !revealing);
   // Cards that were on the board last render: only new ones get the deal animation.
   const dealtBefore = useRef<{ hand: Hand | null; n: number }>({ hand: null, n: 0 });
   const prevBoard = dealtBefore.current.hand === hand ? dealtBefore.current.n : 0;
@@ -41,13 +46,13 @@ export function TableArea({ game, hand, tick, bubbles, onHeroTap }: { game: Game
           Pot ${potTotal}
         </div>
         <div className="absolute left-1/2 flex -translate-x-1/2 gap-1.5" style={{ top: `${(222 / 520) * 100}%` }}>
-          {[0, 1, 2, 3, 4].map((k) => (hand.board[k] !== undefined
+          {[0, 1, 2, 3, 4].map((k) => (hand.board[k] !== undefined && k < boardCount
             ? <CardFace key={`${k}-${hand.board[k]}`} c={hand.board[k]} dim={!!winning && !winning.includes(hand.board[k])} deal={k >= prevBoard} />
             : <EmptySlot key={k} />))}
         </div>
-        {!hand.done && potBehind > 0 && (
+        {(!hand.done || revealing) && (revealing ? potTotal : potBehind) > 0 && (
           <div className="absolute -translate-x-1/2 -translate-y-1/2" style={pct(POT_SPOT)}>
-            <ChipPile amount={potBehind} maxStacks={5} />
+            <ChipPile amount={revealing ? potTotal : potBehind} maxStacks={5} />
           </div>
         )}
 
@@ -79,7 +84,7 @@ export function TableArea({ game, hand, tick, bubbles, onHeroTap }: { game: Game
             );
           }
           const idx = byseat.get(seat);
-          return <Seat key={slot} game={game} hand={hand} idx={idx} seatId={s.playerId} stack={idx !== undefined ? hand.players[idx].stack : s.stack} xy={xy} slot={slot} shown={idx !== undefined ? shown.get(idx) : undefined} equity={idx !== undefined && equity ? equity[idx] : null} onHeroTap={onHeroTap} />;
+          return <Seat key={slot} game={game} hand={hand} idx={idx} seatId={s.playerId} stack={idx !== undefined ? hand.players[idx].stack - (revealing ? wonAmount(hand, idx) : 0) : s.stack} settled={!revealing} xy={xy} slot={slot} shown={idx !== undefined ? shown.get(idx) : undefined} equity={idx !== undefined && equity ? equity[idx] : null} onHeroTap={onHeroTap} />;
         })}
 
         {bubbles.map((b) => {
@@ -96,33 +101,35 @@ export function TableArea({ game, hand, tick, bubbles, onHeroTap }: { game: Game
  * Chips sliding on the felt: when a street ends, each bet slides into the pot;
  * when the hand ends, the pot slides to whoever won it.
  */
-function useChipFlights(hand: Hand, tick: number, slotOf: (seat: number) => number): Flight[] {
+function useChipFlights(hand: Hand, tick: number, slotOf: (seat: number) => number, settled: boolean): Flight[] {
   const [flights, setFlights] = useState<Flight[]>([]);
-  const prev = useRef<{ hand: Hand; street: string; done: boolean; bets: { seat: number; amount: number }[]; pot: number } | null>(null);
+  const prev = useRef<{ hand: Hand; street: string; done: boolean; paid: boolean; bets: { seat: number; amount: number }[]; pot: number } | null>(null);
   const nextId = useRef(1);
   const timers = useRef<number[]>([]);
   useEffect(() => {
     const p = prev.current;
     const bets = hand.players.filter((x) => x.committed > 0).map((x) => ({ seat: x.seat, amount: x.committed }));
     const pot = hand.pot - bets.reduce((t, b) => t + b.amount, 0);
-    prev.current = { hand, street: hand.street, done: hand.done, bets, pot };
+    const paid = hand.done && settled;
+    prev.current = { hand, street: hand.street, done: hand.done, paid, bets, pot };
     if (!p || p.hand !== hand) return;
     const add: Flight[] = [];
     const streetOver = p.street !== hand.street || (hand.done && !p.done);
     if (streetOver) {
       for (const b of p.bets) add.push({ id: nextId.current++, from: betSpot(SLOTS[slotOf(b.seat)], slotOf(b.seat)), to: POT_SPOT, amount: b.amount, delay: 0 });
     }
-    if (hand.done && !p.done) {
+    // The pot goes to the winner once the result is out (after any run-out).
+    if (paid && !p.paid) {
       hand.players.forEach((pl, i) => {
         const w = wonAmount(hand, i);
-        if (w > 0) add.push({ id: nextId.current++, from: POT_SPOT, to: betSpot(SLOTS[slotOf(pl.seat)], slotOf(pl.seat)), amount: w, delay: p.bets.length ? 380 : 0 });
+        if (w > 0) add.push({ id: nextId.current++, from: POT_SPOT, to: betSpot(SLOTS[slotOf(pl.seat)], slotOf(pl.seat)), amount: w, delay: streetOver && p.bets.length ? 380 : 0 });
       });
     }
     if (!add.length) return;
     setFlights((fs) => [...fs, ...add]);
     const ids = new Set(add.map((f) => f.id));
     timers.current.push(window.setTimeout(() => setFlights((fs) => fs.filter((f) => !ids.has(f.id))), 1000));
-  }, [hand, tick]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [hand, tick, settled]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => timers.current.forEach((t) => window.clearTimeout(t)), []);
   // A new hand clears anything still in the air.
   useEffect(() => setFlights([]), [hand]);

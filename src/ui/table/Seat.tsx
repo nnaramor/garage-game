@@ -14,8 +14,8 @@ const ACTION_STYLE: Record<string, string> = {
   'All-in': 'bg-gold text-on-gold',
 };
 
-export function Seat({ game, hand, idx, seatId, stack, xy, slot, shown, equity, onHeroTap }: {
-  game: GameController; hand: Hand; idx: number | undefined; seatId: string; stack: number; xy: [number, number]; slot: number; shown?: number[]; equity: number | null; onHeroTap?: () => void;
+export function Seat({ game, hand, idx, seatId, stack, xy, slot, shown, equity, onHeroTap, settled = true }: {
+  game: GameController; hand: Hand; idx: number | undefined; seatId: string; stack: number; xy: [number, number]; slot: number; shown?: number[]; equity: number | null; onHeroTap?: () => void; settled?: boolean;
 }) {
   const isHero = seatId === HERO;
   const p = idx !== undefined ? hand.players[idx] : null;
@@ -27,7 +27,7 @@ export function Seat({ game, hand, idx, seatId, stack, xy, slot, shown, equity, 
   const open = game.mode === 'open';
   const faceUp = !isHero && p && !p.folded && (shown || open) ? (shown ?? p.hole) : null;
   const inHand = !isHero && p && !p.folded;
-  const won = hand.done && idx !== undefined ? wonAmount(hand, idx) : 0;
+  const won = hand.done && settled && idx !== undefined ? wonAmount(hand, idx) : 0;
   const name = isHero ? 'You' : game.nameOf(seatId);
   // The top row has no room above it: its badges go underneath.
   const badgeAt = xy[1] < 120 ? '-bottom-5' : '-top-5';

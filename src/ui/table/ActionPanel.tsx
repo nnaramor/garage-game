@@ -8,8 +8,8 @@ import { recentActions, summaryFor } from './handView';
 import { Summary } from './Summary';
 import { feedbackLog } from '../../coach/instant';
 
-export function ActionPanel({ game, hand, heroTurn, ff, setFf, onNext, bump, beforeAct, onPlayOut }: {
-  game: GameController; hand: Hand; heroTurn: boolean; ff: boolean; setFf: (v: boolean) => void; onNext: () => void; bump: () => void; beforeAct: (a: Action) => void; onPlayOut: () => void;
+export function ActionPanel({ game, hand, heroTurn, ff, setFf, onNext, bump, beforeAct, onPlayOut, revealing = false, onSkip }: {
+  game: GameController; hand: Hand; heroTurn: boolean; ff: boolean; setFf: (v: boolean) => void; onNext: () => void; bump: () => void; beforeAct: (a: Action) => void; onPlayOut: () => void; revealing?: boolean; onSkip?: () => void;
 }) {
   const hi = game.heroIdx;
   const me = hi >= 0 ? hand.players[hi] : null;
@@ -20,10 +20,10 @@ export function ActionPanel({ game, hand, heroTurn, ff, setFf, onNext, bump, bef
   // Auto-advance to the next hand, if turned on in the menu.
   const autoNext = useApp((st) => st.settings.autoNext);
   useEffect(() => {
-    if (!hand.done || !autoNext) return;
+    if (!hand.done || !autoNext || revealing) return;
     const t = window.setTimeout(onNext, 6000);
     return () => window.clearTimeout(t);
-  }, [hand.done, hand, autoNext]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [hand.done, hand, autoNext, revealing]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const act = (a: Action) => { beforeAct(a); game.heroAct(a); bump(); };
   const skipHand = () => {
@@ -57,6 +57,21 @@ export function ActionPanel({ game, hand, heroTurn, ff, setFf, onNext, bump, bef
         </div>
         <div className="flex-1" />
         <Btn kind="primary" className="h-14" onClick={onPlayOut}>Play out the rest of the night</Btn>
+      </>
+    );
+  } else if (hand.done && revealing) {
+    const inIt = me && !me.folded;
+    body = (
+      <>
+        <div className="flex min-w-0 items-center gap-3">
+          {cards}
+          <div className="min-w-0">
+            <p className="font-display text-lg font-semibold">All in. Running it out<span className="dots" aria-hidden="true"><span>.</span><span>.</span><span>.</span></span></p>
+            <p className="text-sm text-muted">{inIt ? 'Your chances are on your seat, card by card.' : 'Each player’s chances are on their seat, card by card.'}</p>
+          </div>
+        </div>
+        <div className="flex-1" />
+        <Btn className="h-12" onClick={onSkip}>Skip to the result</Btn>
       </>
     );
   } else if (hand.done) {

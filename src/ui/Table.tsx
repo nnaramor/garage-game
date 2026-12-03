@@ -12,6 +12,7 @@ import { ChatRow } from './table/ChatRow';
 import { ActionPanel } from './table/ActionPanel';
 import { Menu } from './table/Menu';
 import { FeedbackToast, useInstantFeedback } from './table/Feedback';
+import { useRunout } from './table/runout';
 
 /** The table screen: wires the game loop, checkpoints and banter to the pieces in ./table. */
 export function Table() {
@@ -23,7 +24,9 @@ export function Table() {
   const hand = game?.hand ?? null;
   const heroTurn = !!game?.isHeroTurn();
   const cp = useCheckpoint(game, hand, heroTurn, tick);
-  const banter = useBanter(game, hand, tick, settings.banter);
+  // All-in run-outs deal street by street, a little slower than the bots act, for the sweat.
+  const run = useRunout(hand, Math.max(900, SPEED_MS[settings.speed] * 1.6));
+  const banter = useBanter(game, hand, tick, settings.banter, !run.revealing);
   const [chatOpen, setChatOpen] = useState(false);
   const fb = useInstantFeedback(game, hand, heroTurn, settings.instantFeedback && !!game && game.mode !== 'blind', settings.haptics);
 
@@ -49,10 +52,10 @@ export function Table() {
 
   return (
     <div className="no-select mx-auto flex h-dvh max-w-[520px] flex-col overflow-hidden">
-      <TopBar game={game} onMenu={() => setMenu(true)} />
+      <TopBar game={game} onMenu={() => setMenu(true)} revealing={run.revealing} />
       {/* Overlays sit on top of the table so it never resizes when they come and go. */}
       <div className="relative flex min-h-0 flex-1 flex-col">
-        <TableArea game={game} hand={hand} tick={tick} bubbles={banter.bubbles} onHeroTap={settings.banter ? () => setChatOpen(!chatOpen) : undefined} />
+        <TableArea game={game} hand={hand} tick={tick} bubbles={banter.bubbles} boardCount={run.boardCount} revealing={run.revealing} onHeroTap={settings.banter ? () => setChatOpen(!chatOpen) : undefined} />
         <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex justify-center [&>*]:pointer-events-auto">
           <Pegged game={game} tick={tick} />
         </div>
@@ -67,7 +70,7 @@ export function Table() {
           </div>
         )}
       </div>
-      <ActionPanel game={game} hand={hand} heroTurn={heroTurn && cp.stage?.kind !== 'ask'} ff={ff} setFf={setFf} onNext={() => void saveHand()} bump={bump} beforeAct={(a) => { fb.before(a); cp.onHeroAct(a); }} onPlayOut={() => void playOutNight()} />
+      <ActionPanel game={game} hand={hand} heroTurn={heroTurn && cp.stage?.kind !== 'ask'} ff={ff} setFf={setFf} onNext={() => void saveHand()} bump={bump} beforeAct={(a) => { fb.before(a); cp.onHeroAct(a); }} onPlayOut={() => void playOutNight()} revealing={run.revealing} onSkip={run.skip} />
       {cp.stage?.kind === 'ask' && <AskSheet t={cp.stage.truth} skills={cp.stage.skills} stats={cp.stats} onDone={cp.answered} />}
       {cp.stage?.kind === 'reveal' && (
         <RevealSheet t={cp.stage.truth} asked={cp.stage.asked} grades={cp.stage.grades} coaching={cp.stage.coaching} decision={cp.stage.verdict} stats={cp.stats} onClose={cp.close} />

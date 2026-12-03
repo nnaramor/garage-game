@@ -77,6 +77,8 @@ tests/        Vitest
    - Hand records now store their blinds (older ones were all $1/$2) and a tournament flag, so replays and the post-session review are right for tourney hands.
    - Next: step 2, the final table (top 8, same format) and the prize split; step 3, the casino event bought with the prize.
 
+11. All-in run-outs — done. When nobody can act any more, the engine deals the rest of the board at once; the table now deals it one street at a time (about 1.6× the bot speed, at least 0.9 s a street), with the all-in hands face up and each player's chance to win on their seat, updated as each card lands. The result (winner, chips to the winner, end-of-hand banter, the summary, the top-bar net, auto-deal) waits for the river. "Skip to the result" ends it early. `src/ui/table/runout.ts`.
+
 `scripts/profile-report.ts` simulates the bots and prints how each profile actually plays (VPIP, PFR, aggression, win rate).
 
 ## Privacy: the table pack

@@ -1,12 +1,14 @@
 import { HERO, type GameController } from '../../game/controller';
 import { signed } from '../bits';
+import { wonAmount } from './handView';
 
-export function TopBar({ game, onMenu }: { game: GameController; onMenu: () => void }) {
+export function TopBar({ game, onMenu, revealing = false }: { game: GameController; onMenu: () => void; revealing?: boolean }) {
   // Include the hand in progress: chips in front of you this hand aren't lost yet.
   const h = game.hand;
   const me = h?.players[game.heroIdx];
   const seat = game.session.seatOf(HERO)!;
-  const net = me ? me.stack + (h!.done ? 0 : me.total) - seat.invested : game.session.net(HERO);
+  // During an all-in run-out the result isn't shown yet: count your chips as still in the pot.
+  const net = me ? me.stack + (h!.done && !revealing ? 0 : h!.done ? me.total - wonAmount(h!, game.heroIdx) : me.total) - seat.invested : game.session.net(HERO);
   const modeName = { blind: 'BLIND', readcheck: 'READ-CHECK', open: 'OPEN' }[game.mode];
   return (
     <header className="flex h-[52px] shrink-0 items-center justify-between border-b border-line-soft bg-surface px-2 pt-[env(safe-area-inset-top)] box-content">

@@ -17,7 +17,7 @@ const engineFor = (g: GameController) => {
 };
 
 /** Speech bubbles: what bots say after their actions, at the end of a hand, and back to you. */
-export function useBanter(game: GameController | null, hand: Hand | null, tick: number, enabled: boolean) {
+export function useBanter(game: GameController | null, hand: Hand | null, tick: number, enabled: boolean, settled = true) {
   const [bubbles, setBubbles] = useState<Bubble[]>([]);
   const lastSeq = useRef(0);
   const endedFor = useRef<Hand | null>(null);
@@ -65,11 +65,11 @@ export function useBanter(game: GameController | null, hand: Hand | null, tick: 
       if (ev.kind === 'action' && ev.allIn && hand.players[ev.player].playerId === HERO) add(e.onHeroAllIn(game), 300);
     }
     boardSeen.current = { hand, n: hand.board.length, events: hand.events.length };
-    if (hand.done && endedFor.current !== hand) {
+    if (hand.done && settled && endedFor.current !== hand) {
       endedFor.current = hand;
       add(e.onHandEnd(game, hand), 400);
     }
-  }, [tick, game, hand, enabled, add]);
+  }, [tick, game, hand, enabled, add, settled]);
 
   useEffect(() => {
     if (!enabled) setBubbles([]);
