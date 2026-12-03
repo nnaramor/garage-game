@@ -6,6 +6,9 @@ import { HERO, type GameController } from '../game/controller';
 import type { BanterEvent, BanterLine, Bucket, Profile } from '../profiles/types';
 import { HERO_BOUNTY, HERO_LINES, LEAK, MISUSES, PILE_ON, type Misuse, type QuickChat } from './lines';
 import { BOARD, MEMORY, STOCK, type MemoryKind, type Tone } from './stock';
+import { GUEST_REACTIONS } from '../bankroll/guest';
+
+const GUEST_ID = 'guest_special';
 import { rankOf, suitOf, type Card } from '../engine/cards';
 
 /** Did you just win a 7-2 bounty, pay one, or neither? Looks at the hand just finished, else the one before. */
@@ -286,6 +289,21 @@ export class BanterEngine {
   /** At the start of a hand: players whose mood changed say so (a yawn, a tilt); otherwise maybe some table chatter. */
   onNewHand(game: GameController): Said[] {
     const out: Said[] = [];
+    // The first hand of the night: the special guest always makes an entrance (and somebody reacts);
+    // anyone else with entrance lines might say hello.
+    if (game.session.handNo === 0) {
+      const seated = [...game.profiles.keys()].filter((id) => game.session.seatOf(id));
+      for (const id of seated) {
+        const p = game.profiles.get(id)!;
+        if (!(p.banter.entrance ?? []).length) continue;
+        if (id === GUEST_ID || this.rand() < 0.35 * this.talk(game, id)) out.push(...this.say(id, this.line(p, 'entrance', this.stateOf(game, id), undefined, false)));
+      }
+      if (seated.includes(GUEST_ID)) {
+        const other = this.pickFrom(seated.filter((id) => id !== GUEST_ID));
+        if (other) out.push(...this.say(other, this.fresh(GUEST_REACTIONS)));
+      }
+      if (out.length) return this.mark(game, dedupe(out));
+    }
     for (const c of game.lastChanges) {
       const p = game.profiles.get(c.playerId);
       if (p) out.push(...this.say(c.playerId, this.line(p, 'stateEnter', c.to, undefined, false)));

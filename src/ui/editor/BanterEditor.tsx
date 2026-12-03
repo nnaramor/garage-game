@@ -21,6 +21,7 @@ const EVENTS: [BanterEvent, string][] = [
   ['allInReact', 'Someone goes all-in'],
   ['boardReact', 'Comments on the board'],
   ['chatReply', 'Answers table chatter'],
+  ['entrance', 'Sits down for the night'],
   ['reactGroan', 'You groan'],
   ['reactBrag', 'You brag about 7-2'],
   ['correctTerm', 'Corrects your rules talk'],

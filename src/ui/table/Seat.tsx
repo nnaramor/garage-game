@@ -73,7 +73,7 @@ export function Seat({ game, hand, idx, seatId, stack, xy, slot, shown, equity, 
           </button>
         ) : (
           <div className={`min-w-[64px] max-w-[80px] rounded-lg bg-plate/90 px-1.5 py-[3px] text-center shadow-[0_1px_0_rgba(255,255,255,.04)] ${isHero ? `border ${acting ? 'border-gold' : 'border-line'}` : ''}`}>
-            <div className="truncate text-xs font-semibold leading-[15px]">{name}</div>
+            <div className="truncate text-xs font-semibold leading-[15px]">{seatId === 'guest_special' && <span className="text-gold" aria-hidden="true">✦ </span>}{name}</div>
             {money}
           </div>
         )}

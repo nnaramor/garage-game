@@ -8,7 +8,7 @@ import { GameController, type SessionSetup } from '../game/controller';
 import type { Profile } from '../profiles/types';
 import type { AnswerRecord } from '../training/skills';
 import { applySession, freshBankroll, resetBankroll, type Bankroll, type BankEvent } from '../bankroll/bankroll';
-import { guestProfile } from '../bankroll/guest';
+import { guestIsCurrent, guestProfile } from '../bankroll/guest';
 import { HERO } from '../game/controller';
 
 export type Screen = 'home' | 'roster' | 'table' | 'results' | 'players' | 'data' | 'progress' | 'hero' | 'broke' | 'editor' | 'logHand' | 'luck' | 'drills' | 'history' | 'leaks';
@@ -119,7 +119,15 @@ export const useApp = create<AppState>((set, get) => ({
       if (s.hands > 0 && !bank.settled.includes(s.id)) bank = applySession(bank, s.id, s.net[HERO] ?? 0, s.endedAt ?? s.startedAt).next;
     }
     await db.settings.put({ key: 'bankroll', value: bank });
-    if (bank.guestUnlocked && !(await db.profiles.get('guest_special'))) await db.profiles.put(guestProfile());
+    if (bank.guestUnlocked) {
+      // Add her, or give an earlier version of her the current lines (keeping anything else you changed).
+      const had = (await db.profiles.get('guest_special')) as Profile | undefined;
+      if (!had) await db.profiles.put(guestProfile());
+      else if (!guestIsCurrent(had)) {
+        const g = guestProfile();
+        await db.profiles.put({ ...had, banter: g.banter, chattiness: g.chattiness, label: g.label, guestVersion: g.guestVersion });
+      }
+    }
     set({ bankroll: bank, screen: bank.gameOver ? 'broke' : 'home' });
     await get().reloadProfiles();
     set({ ready: true });

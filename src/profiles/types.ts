@@ -106,7 +106,9 @@ export type BanterEvent =
   /** A new flop, turn or river (said by players not in the hand). */
   | 'boardReact'
   /** Answering someone else's table chatter. */
-  | 'chatReply';
+  | 'chatReply'
+  /** Sitting down: the first hand of the session. */
+  | 'entrance';
 
 export interface BanterLine {
   text: string;
@@ -137,6 +139,8 @@ export interface Profile {
   notes: { date: string; text: string }[];
   /** Real values may drift from these reads each session (see PLAN.md). */
   drift: boolean;
+  /** The special guest's line set version (app-owned lines get refreshed when it's behind). */
+  guestVersion?: number;
   /** A generated random neighbor. Its real archetype stays hidden until the session report. */
   neighbor?: boolean;
   hiddenArchetype?: Archetype;
