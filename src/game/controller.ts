@@ -1,6 +1,6 @@
 import type { Card } from '../engine/cards';
 import { Hand, type Action } from '../engine/hand';
-import { Session, type SessionRules } from '../engine/session';
+import { Session, type SessionRules, type SessionSnapshot } from '../engine/session';
 import { makeRng, deriveSeed, type Rng } from '../engine/rng';
 import { computeEquity } from '../equity/equity';
 import { dealBot, decide, type BotHandState } from '../bots/bot';
@@ -30,6 +30,19 @@ export interface SessionSetup {
   season?: { seasonId: string; night: number; final?: boolean };
   /** Bots only (a final table you didn't make): you don't sit down. */
   noHero?: boolean;
+}
+
+export interface GameSnapshot {
+  setup: SessionSetup;
+  profiles: Profile[];
+  runtimes: [string, BotRuntime][];
+  reads: [string, Reads][];
+  seen: [string, { dealt: number; played: number; raised: number }][];
+  tendencies: HeroTendencies;
+  record: SessionRecord;
+  corrections: number;
+  prevBounties: string[];
+  session: SessionSnapshot;
 }
 
 export interface StateChange {
@@ -74,8 +87,12 @@ export class GameController {
   /** Hands dealt and hands played voluntarily, per player, this session. */
   readonly seen = new Map<string, { dealt: number; played: number; raised: number }>();
 
+  /** The setup this game was built from, with the seed it actually used (for resuming). */
+  readonly setup: SessionSetup;
+
   constructor(allProfiles: Profile[], setup: SessionSetup) {
     const seed = setup.seed ?? (Date.now() % 2 ** 31);
+    this.setup = { ...setup, seed };
     const rng = makeRng(deriveSeed(seed, 'setup'));
     const chosen = setup.roster.map((id) => allProfiles.find((p) => p.id === id)).filter((p): p is Profile => !!p);
     for (let i = 0; i < setup.neighbors; i++) chosen.push(rollNeighbor(rng, chosen.map((p) => p.name), `nb_${seed.toString(36)}_${i}`));
@@ -321,6 +338,42 @@ export class GameController {
     this.reads.set(t.profile.id, { drawChaser: false });
     this.session.seatWithStack(t.profile.id, seat, t.stack);
     return true;
+  }
+
+  /**
+   * Everything needed to pick this game up later, taken between hands. The deck and the bots' choices come
+   * from seeds keyed by the hand number, so a hand that was interrupted is dealt again exactly.
+   */
+  snapshot(): GameSnapshot {
+    return {
+      setup: this.setup,
+      profiles: [...this.profiles.values()],
+      runtimes: [...this.runtimes.entries()].map(([id, rt]) => [id, { ...rt, base: { ...rt.base } }]),
+      reads: [...this.reads.entries()].map(([id, r]) => [id, { ...r }]),
+      seen: [...this.seen.entries()].map(([id, s]) => [id, { ...s }]),
+      tendencies: { ...this.tendencies },
+      record: JSON.parse(JSON.stringify(this.record)),
+      corrections: this.corrections,
+      prevBounties: [...this.prevBounties],
+      session: this.session.snapshot(),
+    };
+  }
+
+  /** Rebuild a game from a snapshot. Call `startHand()` to carry on. */
+  static restore(s: GameSnapshot, pool: Profile[] = s.profiles): GameController {
+    // Built from everyone it started with (at the casino some have since moved tables), then put back as it was.
+    const g = new GameController([...pool, ...s.profiles], s.setup);
+    g.profiles.clear(); g.runtimes.clear(); g.reads.clear(); g.seen.clear();
+    for (const p of s.profiles) g.profiles.set(p.id, p);
+    for (const [id, rt] of s.runtimes) g.runtimes.set(id, { ...rt, base: { ...rt.base } });
+    for (const [id, r] of s.reads) g.reads.set(id, { ...r });
+    for (const [id, x] of s.seen) g.seen.set(id, { ...x });
+    Object.assign(g.tendencies, s.tendencies);
+    Object.assign(g.record, JSON.parse(JSON.stringify(s.record)));
+    g.corrections = s.corrections;
+    g.prevBounties = [...s.prevBounties];
+    g.session.restore(s.session);
+    return g;
   }
 
   /** Tourney nights: one player has every chip, or the last level is done. */

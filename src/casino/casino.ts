@@ -1,6 +1,6 @@
 import { makeRng, shuffle, type Rng } from '../engine/rng';
 import type { SessionRules } from '../engine/session';
-import { GameController, HERO } from '../game/controller';
+import { GameController, HERO, type GameSnapshot } from '../game/controller';
 import type { InfoMode } from '../db/records';
 import { makeProfile, sliders } from '../profiles/build';
 import type { Archetype, Profile } from '../profiles/types';
@@ -94,6 +94,16 @@ export function casinoField(n: number, rng: Rng): Profile[] {
 
 export interface CasinoNews { text: string; you?: boolean }
 
+/** A whole event, between hands, for picking up later. */
+export interface CasinoSnapshot {
+  eventId: CasinoEvent['id'];
+  heroTableNo: number;
+  rngState: number;
+  field: Profile[];
+  places: [string, number][];
+  tables: { n: number; game: GameSnapshot; seen: number }[];
+}
+
 /**
  * One event in progress. Tables play in lockstep: one hand at your table, one hand at every other table.
  * Then busted players get their places, and tables break and rebalance like a real tournament floor.
@@ -106,12 +116,16 @@ export class CasinoRun {
   readonly names = new Map<string, string>();
   private seen = new Map<GameController, number>();
   private rng: Rng;
-  heroTableNo: number;
+  heroTableNo = 1;
+  /** Everyone who entered (for rebuilding tables when resuming). */
+  readonly field: Profile[];
 
   constructor(event: CasinoEvent, seed: number, mode: InfoMode, extras: Profile[] = []) {
     this.event = event;
     this.rng = makeRng(seed);
     const field = [...extras.slice(0, 3), ...casinoField(event.field - 1 - Math.min(3, extras.length), this.rng)];
+    this.field = field;
+    if (event.field === 0) return; // only when rebuilding from a snapshot
     for (const p of field) this.names.set(p.id, p.name);
     this.names.set(HERO, 'You');
     const nTables = Math.ceil(event.field / 9);
@@ -253,6 +267,34 @@ export class CasinoRun {
   }
 
   get heroPlace(): number | null { return this.places.get(HERO) ?? null; }
+
+  /** Take between hands (after `afterHand`). */
+  snapshot(): CasinoSnapshot {
+    return {
+      eventId: this.event.id, heroTableNo: this.heroTableNo, rngState: this.rng.state(), field: this.field,
+      places: [...this.places.entries()],
+      tables: this.tables.map((t) => ({ n: t.n, game: t.game.snapshot(), seen: this.seen.get(t.game) ?? 0 })),
+    };
+  }
+
+  static restore(s: CasinoSnapshot): CasinoRun {
+    const event = CASINO_EVENTS[s.eventId];
+    // Build an empty shell, then fill it from the snapshot.
+    const run = new CasinoRun({ ...event, field: 0 }, 1, 'blind');
+    (run as { event: CasinoEvent }).event = event;
+    (run as unknown as { field: Profile[] }).field = s.field;
+    run.rng = makeRng(s.rngState);
+    run.heroTableNo = s.heroTableNo;
+    for (const p of s.field) run.names.set(p.id, p.name);
+    run.names.set(HERO, 'You');
+    for (const [id, pl] of s.places) run.places.set(id, pl);
+    for (const t of s.tables) {
+      const game = GameController.restore(t.game, s.field);
+      run.tables.push({ n: t.n, game });
+      run.seen.set(game, t.seen);
+    }
+    return run;
+  }
 }
 
 /** One hand at a table, bots acting (and you folding, if you're there but not playing). */

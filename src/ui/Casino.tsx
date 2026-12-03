@@ -10,7 +10,8 @@ const usd = (n: number) => `$${n.toLocaleString('en-US')}`;
 
 /** Your share of the season's pot, spent on a real-feeling casino tournament. */
 export function Casino() {
-  const { go, season, startCasino, game } = useApp();
+  const { go, season, startCasino, game: live, resumeInfo } = useApp();
+  const game = live ?? resumeInfo;
   const [mode, setMode] = useState<InfoMode>('blind');
   const ticket = season?.prize?.shares[HERO] ?? 0;
   if (!season || !ticket) {

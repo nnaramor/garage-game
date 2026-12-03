@@ -4,7 +4,7 @@ import { db } from '../db/db';
 import { initStorage, daysSinceBackup } from '../db/backup';
 import type { SessionRecord } from '../db/records';
 import { DEFAULT_RULES, type SessionRules } from '../engine/session';
-import { GameController, type SessionSetup } from '../game/controller';
+import { GameController, type GameSnapshot, type SessionSetup } from '../game/controller';
 import type { Profile } from '../profiles/types';
 import type { AnswerRecord } from '../training/skills';
 import { applySession, freshBankroll, resetBankroll, type Bankroll, type BankEvent } from '../bankroll/bankroll';
@@ -12,7 +12,7 @@ import { guestIsCurrent, guestProfile } from '../bankroll/guest';
 import { HERO } from '../game/controller';
 import { NIGHTS, finalRules, newSeason, nextNight, qualifiers, recordFinal, recordNight, tourneyRules, type Season } from '../season/season';
 import type { InfoMode } from '../db/records';
-import { CasinoRun, eventFor, payoutFor, type CasinoNews } from '../casino/casino';
+import { CasinoRun, eventFor, payoutFor, type CasinoNews, type CasinoSnapshot } from '../casino/casino';
 
 export type Screen = 'home' | 'season' | 'casino' | 'roster' | 'table' | 'results' | 'players' | 'data' | 'progress' | 'hero' | 'broke' | 'editor' | 'logHand' | 'luck' | 'drills' | 'history' | 'leaks';
 export type CheckpointFreq = 'every' | 'big' | 'random' | 'off';
@@ -105,9 +105,44 @@ interface AppState {
   /** The latest table breaks, bubbles and bust-outs, for the table screen. */
   casinoNews: CasinoNews[];
   startCasino(mode: InfoMode): void;
+  /** A game saved between hands that can be picked up (the app was closed or cleared from memory). */
+  resumeInfo: { kind: ResumePoint['kind']; label: string } | null;
+  resume(): void;
+  /** Don't pick it up: settle it as it stands (the casino and final table play out without you). */
+  abandonResume(): Promise<void>;
   /** You're out (or want it over): the rest of the event plays without you, then the payout. */
   finishCasino(): Promise<void>;
 }
+
+/** A game saved after every hand, so closing the app (or iOS clearing it) never costs you a session. */
+export interface ResumePoint {
+  kind: 'fun' | 'tourney' | 'final' | 'casino';
+  label: string;
+  savedAt: string;
+  sessionId: string;
+  game?: GameSnapshot;
+  casino?: CasinoSnapshot;
+}
+
+function resumeLabel(game: GameController, run: CasinoRun | null, season: Season | null): { kind: ResumePoint['kind']; label: string } {
+  if (run) return { kind: 'casino', label: `${run.event.name}: ${run.alive} left` };
+  const lvl = `level ${game.session.level + 1}`;
+  if (game.record.season?.final) return { kind: 'final', label: `The final table, ${lvl}` };
+  if (game.record.season) return { kind: 'tourney', label: `${season?.nights[game.record.season.night]?.month ?? 'Tourney'} tourney night, ${lvl}` };
+  return { kind: 'fun', label: `Your session, hand ${game.session.handNo + 1}` };
+}
+
+/** Save the game in progress. Call between hands (before the next one is dealt). */
+async function saveResume(game: GameController, run: CasinoRun | null, season: Season | null) {
+  const info = resumeLabel(game, run, season);
+  const point: ResumePoint = {
+    ...info, savedAt: new Date().toISOString(), sessionId: game.record.id,
+    ...(run ? { casino: run.snapshot() } : { game: game.snapshot() }),
+  };
+  await db.settings.put({ key: 'resume', value: JSON.parse(JSON.stringify(point)) });
+}
+
+const clearResume = () => db.settings.delete('resume');
 
 /** The regulars a season rotates through: your real players (no stand-ins, strangers or special guests). */
 export function seasonRegulars(ps: Profile[]): string[] {
@@ -136,6 +171,7 @@ export const useApp = create<AppState>((set, get) => ({
   allProfiles: [],
   bankNote: null,
   season: null,
+  resumeInfo: null,
   casino: null,
   casinoNews: [],
 
@@ -146,10 +182,20 @@ export const useApp = create<AppState>((set, get) => ({
     set({ persisted, settings, backupDays: await daysSinceBackup(), handsStored: await db.hands.count(), answers: await db.answers.orderBy('id').toArray() });
     // Lifetime money, including any session the app was closed in before it was ended.
     let bank = ((await db.settings.get('bankroll'))?.value as Bankroll | undefined) ?? freshBankroll();
+    const resumePoint = ((await db.settings.get('resume'))?.value as ResumePoint | undefined) ?? null;
+    let seasonNow = ((await db.settings.get('season'))?.value as Season | undefined) ?? null;
     for (const s of await db.sessions.orderBy('startedAt').toArray()) {
+      // The game you can pick up again is settled when it ends, not now.
+      if (resumePoint && s.id === resumePoint.sessionId) continue;
+      // A tourney night that was never ended (from before resuming existed): record it as it stood.
+      if (s.season && !s.season.final && seasonNow && s.season.seasonId === seasonNow.id && !seasonNow.nights[s.season.night]?.sessionId && s.hands > 0) {
+        seasonNow = recordNight(seasonNow, s.season.night, s);
+        await db.settings.put({ key: 'season', value: seasonNow });
+      }
       // Final tables are played for the trip, not money: they never touch your lifetime total.
       if (s.hands > 0 && !s.season?.final && !s.casino && !bank.settled.includes(s.id)) bank = applySession(bank, s.id, s.net[HERO] ?? 0, s.endedAt ?? s.startedAt).next;
     }
+    set({ resumeInfo: resumePoint ? { kind: resumePoint.kind, label: resumePoint.label } : null });
     await db.settings.put({ key: 'bankroll', value: bank });
     if (bank.guestUnlocked) {
       // Add her, or give an earlier version of her the current lines (keeping anything else you changed).
@@ -186,6 +232,8 @@ export const useApp = create<AppState>((set, get) => ({
   startSession(setup, extra = []) {
     const game = new GameController([...get().profiles, ...extra], { style: get().settings.tableStyle, ...setup });
     void get().setSettings({ lastRoster: setup.roster, lastNeighbors: setup.neighbors, rules: setup.rules });
+    void saveResume(game, null, get().season);
+    void saveResume(game, null, get().season);
     game.startHand();
     set({ game, screen: 'table', tick: get().tick + 1 });
   },
@@ -222,6 +270,7 @@ export const useApp = create<AppState>((set, get) => ({
         await get().finishCasino();
         return;
       }
+      await saveResume(game, run, get().season);
       game.startHand();
       set({ tick: get().tick + 1, casinoNews: news.length ? news : get().casinoNews });
       return;
@@ -233,6 +282,7 @@ export const useApp = create<AppState>((set, get) => ({
       await get().endSession();
       return;
     }
+    await saveResume(game, null, get().season);
     game.startHand();
     set({ tick: get().tick + 1 });
     await db.hands.put(rec);
@@ -261,6 +311,7 @@ export const useApp = create<AppState>((set, get) => ({
     const game = new GameController(get().profiles, {
       roster, neighbors: 2, mode, style: 'garage', rules: tourneyRules(get().settings.rules.sevenDeuceBounty), season: { seasonId: s.id, night },
     });
+    void saveResume(game, null, get().season);
     game.startHand();
     set({ game, screen: 'table', tick: get().tick + 1 });
   },
@@ -273,6 +324,7 @@ export const useApp = create<AppState>((set, get) => ({
     const game = new GameController(get().profiles, {
       roster: q.filter((id) => id !== HERO), neighbors: 0, mode, style: 'garage', rules: finalRules(), season: { seasonId: s.id, night: NIGHTS, final: true },
     });
+    void saveResume(game, null, get().season);
     game.startHand();
     set({ game, screen: 'table', tick: get().tick + 1 });
   },
@@ -296,6 +348,7 @@ export const useApp = create<AppState>((set, get) => ({
     // Special guests you've unlocked might be in the field too.
     const extras = get().profiles.filter((p) => p.id === 'guest_special');
     const run = new CasinoRun(ev, Date.now() % 2 ** 30, mode, extras);
+    void saveResume(run.heroGame, run, s);
     run.heroGame.startHand();
     set({ casino: run, casinoNews: [{ text: `${ev.name}: ${ev.field} players, ${run.paidPlaces} paid. You're at table ${run.heroTableNo}.`, you: true }], game: run.heroGame, screen: 'table', tick: get().tick + 1 });
   },
@@ -304,6 +357,8 @@ export const useApp = create<AppState>((set, get) => ({
     const run = get().casino;
     const s = get().season;
     if (!run || !s) return;
+    await clearResume();
+    set({ resumeInfo: null });
     const g = run.heroGame;
     // A hand still on the table hasn't been settled yet (saveHand clears it once it has): finish it first,
     // folding if you're leaving in the middle of it.
@@ -331,6 +386,35 @@ export const useApp = create<AppState>((set, get) => ({
     set({ season: next, bankroll: bank, bankNote: { before, after: bank, events }, casino: null, casinoNews: [], results: { record, game: g }, game: null, screen: 'results', handsStored: await db.hands.count() });
   },
 
+  resume() {
+    void (async () => {
+      const p = (await db.settings.get('resume'))?.value as ResumePoint | undefined;
+      if (!p || get().game) return;
+      if (p.casino) {
+        const run = CasinoRun.restore(p.casino);
+        run.heroGame.startHand();
+        set({ casino: run, casinoNews: [{ text: `Back at table ${run.heroTableNo}. ${run.alive} left, ${run.paidPlaces} paid.`, you: true }], game: run.heroGame, screen: 'table', tick: get().tick + 1 });
+      } else if (p.game) {
+        const game = GameController.restore(p.game);
+        game.startHand();
+        set({ game, screen: 'table', tick: get().tick + 1 });
+      }
+    })();
+  },
+
+  async abandonResume() {
+    const p = (await db.settings.get('resume'))?.value as ResumePoint | undefined;
+    if (!p || get().game) return;
+    if (p.casino) {
+      set({ casino: CasinoRun.restore(p.casino), game: null });
+      set({ game: get().casino!.heroGame });
+      await get().finishCasino();
+    } else if (p.game) {
+      set({ game: GameController.restore(p.game) });
+      await get().endSession();
+    }
+  },
+
   async playOutNight() {
     const game = get().game;
     if (!game) return;
@@ -352,6 +436,8 @@ export const useApp = create<AppState>((set, get) => ({
   async endSession() {
     const game = get().game;
     if (!game) return;
+    await clearResume();
+    set({ resumeInfo: null });
     if (game.hand?.done) {
       const rec = game.finishHand();
       await db.hands.put(rec);

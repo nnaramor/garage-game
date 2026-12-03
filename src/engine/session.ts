@@ -33,6 +33,13 @@ export interface SessionSeat {
   rebuys: number;
 }
 
+export interface SessionSnapshot {
+  seats: (SessionSeat | null)[];
+  button: number;
+  handNo: number;
+  bustOrder: string[];
+}
+
 export interface FinishReport {
   rebuys: string[];
   debtsPaid: { payer: string; to: string; amount: number }[];
@@ -130,6 +137,20 @@ export class Session {
 
   /** Busted players in the order they went out (first out first). */
   readonly bustOrder: string[] = [];
+
+  /** Everything that changes between hands, for resuming later. Take it between hands. */
+  snapshot(): SessionSnapshot {
+    return { seats: this.seats.map((s) => (s ? { ...s } : null)), button: this.button, handNo: this.handNo, bustOrder: [...this.bustOrder] };
+  }
+
+  /** Put a snapshot back (on a session built with the same rules and seed). */
+  restore(s: SessionSnapshot) {
+    s.seats.forEach((x, i) => (this.seats[i] = x ? { ...x } : null));
+    this.button = s.button;
+    this.handNo = s.handNo;
+    this.bustOrder.splice(0, this.bustOrder.length, ...s.bustOrder);
+    this.current = null;
+  }
 
   newHand(extra: Partial<HandConfig> = {}): Hand {
     if (this.current && !this.current.done) throw new Error('Hand in progress');

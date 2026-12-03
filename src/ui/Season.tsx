@@ -9,7 +9,9 @@ const MODES: [InfoMode, string][] = [['blind', 'Blind'], ['readcheck', 'Read-che
 
 /** Tourney nights: the season's next night, the standings, and the nights so far. */
 export function Season() {
-  const { go, season, profiles, startSeason, playSeasonNight, playFinalTable, simulateFinalTable, game } = useApp();
+  const { go, season, profiles, startSeason, playSeasonNight, playFinalTable, simulateFinalTable, game: live, resumeInfo } = useApp();
+  // A saved game you can resume counts as in progress too.
+  const game = live ?? resumeInfo;
   const [mode, setMode] = useState<InfoMode>('readcheck');
   const name = (id: string) => (id === HERO ? 'You' : profiles.find((p) => p.id === id)?.name ?? 'Someone');
 
@@ -54,11 +56,11 @@ export function Season() {
         </section>
       )}
       {!done && game && (
-        <p className="rounded-xl border border-line bg-surface p-4 text-sm text-muted">A game is in progress. Finish it (or end it from the table menu) before the next tourney night.</p>
+        <p className="rounded-xl border border-line bg-surface p-4 text-sm text-muted">A game is in progress. Finish it (or end it from the table menu or the home screen) before the next tourney night.</p>
       )}
       {stage === 'final' && !game && <FinalTableCard season={season} name={name} mode={mode} setMode={setMode} play={playFinalTable} watch={() => void simulateFinalTable()} />}
       {stage === 'final' && game && (
-        <p className="rounded-xl border border-line bg-surface p-4 text-sm text-muted">A game is in progress. Finish it (or end it from the table menu) before the final table.</p>
+        <p className="rounded-xl border border-line bg-surface p-4 text-sm text-muted">A game is in progress. Finish it (or end it from the table menu or the home screen) before the final table.</p>
       )}
       {stage === 'done' && <Champions season={season} name={name} />}
 

@@ -16,7 +16,7 @@ const TAGLINES = [
 ];
 
 export function Home() {
-  const { go, profiles, backupDays, handsStored, persisted, game, updateReady, season } = useApp();
+  const { go, profiles, backupDays, handsStored, persisted, game, updateReady, season, resumeInfo, resume, abandonResume } = useApp();
   const nudge = handsStored >= 30 && (backupDays === null || backupDays >= 14);
   const [tagline] = useState(() => TAGLINES[Math.floor(Math.random() * TAGLINES.length)]);
   const onlyPlaceholders = profiles.every((p) => p.id.startsWith('ph_'));
@@ -56,6 +56,21 @@ export function Home() {
       <div className="flex flex-col gap-3">
         {game ? (
           <Btn kind="primary" className="h-16 text-lg" onClick={() => go('table')}>Back to the table</Btn>
+        ) : resumeInfo ? (
+          <div className="flex flex-col gap-1.5">
+            <Btn kind="primary" className="h-16 text-lg" onClick={resume}>Resume: {resumeInfo.label}</Btn>
+            <button
+              className="min-h-10 text-sm text-muted underline-offset-2 active:underline"
+              onClick={() => {
+                const what = resumeInfo.kind === 'casino' ? 'The rest of the event plays out without you, and you get the place you finish.'
+                  : resumeInfo.kind === 'final' ? 'The chip leader wins the final table.'
+                  : 'Everyone cashes out what they have now.';
+                if (window.confirm(`End it here instead? ${what}`)) void abandonResume();
+              }}
+            >
+              End it here instead
+            </button>
+          </div>
         ) : (
           <Btn kind="primary" className="h-16 text-lg" onClick={() => go('roster')}>Start a session</Btn>
         )}

@@ -249,3 +249,90 @@ test('the casino: your share of the pot buys a seat, the field plays down, and y
   await expect(page.getByText(/^The Daily Deepstack: \d+(st|nd|rd|th) of 36/)).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+/** Fold or check through a few hands. */
+async function foldThrough(page: Page, steps: number) {
+  for (let i = 0; i < steps; i++) {
+    const next = page.getByRole('button', { name: 'Next hand' });
+    if (await next.count()) await next.click({ timeout: 1000 }).catch(() => {});
+    else {
+      const fold = page.getByRole('button', { name: 'Fold', exact: true });
+      if (await fold.count()) await fold.click({ timeout: 1000 }).catch(() => {});
+      else { const c = page.getByRole('button', { name: 'Check', exact: true }); if (await c.count()) await c.click({ timeout: 1000 }).catch(() => {}); }
+    }
+    await page.waitForTimeout(100);
+  }
+}
+
+test('closing the app mid-session: it offers to resume and picks up where you were', async ({ page }) => {
+  const errors = watch(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Start a session' }).click();
+  await page.getByRole('button', { name: /^AL\s*Alex/ }).click();
+  await page.getByRole('button', { name: /^JO\s*Jordan/ }).click();
+  await page.getByRole('button', { name: /^Blind/ }).click();
+  await page.getByRole('button', { name: 'Take a seat' }).click();
+  await foldThrough(page, 40);
+  const handNow = Number((await page.getByText(/^Hand \d+$/).innerText()).split(' ')[1]);
+  expect(handNow).toBeGreaterThan(1);
+  await page.reload(); // as if iOS cleared the app from memory
+  const resume = page.getByRole('button', { name: /^Resume: Your session, hand \d+$/ });
+  await expect(resume).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Start a session' })).toHaveCount(0);
+  await resume.click();
+  const handAfter = Number((await page.getByText(/^Hand \d+$/).innerText()).split(' ')[1]);
+  expect(handAfter).toBe(handNow); // the hand that was cut off is dealt again
+  expect(errors).toEqual([]);
+});
+
+test('a tourney night ended from the home screen is recorded in the season', async ({ page }) => {
+  const errors = watch(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Tourney nights' }).click();
+  await page.getByRole('button', { name: 'Start a season' }).click();
+  await page.getByRole('button', { name: /^Blind$/ }).click();
+  await page.getByRole('button', { name: "Play January's night" }).click();
+  await foldThrough(page, 30);
+  await page.reload();
+  await expect(page.getByRole('button', { name: /^Resume: January tourney night, level \d+$/ })).toBeVisible();
+  page.once('dialog', (d) => d.accept());
+  await page.getByRole('button', { name: 'End it here instead' }).click();
+  await expect(page.getByRole('heading', { name: 'January night' })).toBeVisible();
+  await page.getByRole('button', { name: 'Full standings' }).click();
+  await expect(page.getByRole('button', { name: "Play February's night" })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('the casino survives the app being closed: resume puts you back at your table', async ({ page }) => {
+  const errors = watch(page);
+  await plantFinishedSeason(page);
+  await page.evaluate(async () => {
+    await new Promise<void>((resolve) => {
+      const req = indexedDB.open('garage-game');
+      req.onsuccess = () => {
+        const tx = req.result.transaction('settings', 'readwrite');
+        const store = tx.objectStore('settings');
+        const get = store.get('season');
+        get.onsuccess = () => {
+          const s = get.result.value;
+          s.finalTable = { sessionId: 'x', playedAt: '2026-12-01', order: ['hero', 'ph_alex'], winner: 'hero', endedLevel: 9, simulated: false };
+          s.prize = { pool: 1080, seasonWinner: 'ph_alex', finalWinner: 'hero', shares: { ph_alex: 540, hero: 540 } };
+          store.put({ key: 'season', value: s });
+        };
+        tx.oncomplete = () => { req.result.close(); resolve(); };
+      };
+    });
+  });
+  await page.reload();
+  await page.getByRole('button', { name: 'Season: your casino trip' }).click();
+  await page.getByRole('button', { name: 'Go to the casino' }).click();
+  await page.getByRole('button', { name: 'Take your seat' }).click();
+  await foldThrough(page, 25);
+  await page.reload();
+  const resume = page.getByRole('button', { name: /^Resume: The Daily Deepstack: \d+ left$/ });
+  await expect(resume).toBeVisible();
+  await resume.click();
+  await expect(page.getByText(/^\d+ left · 5 paid$/)).toBeVisible();
+  await expect(page.getByText(/^Back at table \d+\./)).toBeVisible();
+  expect(errors).toEqual([]);
+});
