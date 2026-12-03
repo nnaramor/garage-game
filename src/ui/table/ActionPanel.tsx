@@ -7,9 +7,11 @@ import { checkpointRetro } from '../useCheckpoint';
 import { recentActions, summaryFor } from './handView';
 import { Summary } from './Summary';
 import { feedbackLog } from '../../coach/instant';
+import { amt } from './money';
+import { ordinal } from '../../casino/casino';
 
-export function ActionPanel({ game, hand, heroTurn, ff, setFf, onNext, bump, beforeAct, onPlayOut, revealing = false, onSkip }: {
-  game: GameController; hand: Hand; heroTurn: boolean; ff: boolean; setFf: (v: boolean) => void; onNext: () => void; bump: () => void; beforeAct: (a: Action) => void; onPlayOut: () => void; revealing?: boolean; onSkip?: () => void;
+export function ActionPanel({ game, hand, heroTurn, ff, setFf, onNext, bump, beforeAct, onPlayOut, revealing = false, onSkip, casinoPlace }: {
+  game: GameController; hand: Hand; heroTurn: boolean; ff: boolean; setFf: (v: boolean) => void; onNext: () => void; bump: () => void; beforeAct: (a: Action) => void; onPlayOut: () => void; revealing?: boolean; onSkip?: () => void; casinoPlace?: number;
 }) {
   const hi = game.heroIdx;
   const me = hi >= 0 ? hand.players[hi] : null;
@@ -42,10 +44,11 @@ export function ActionPanel({ game, hand, heroTurn, ff, setFf, onNext, bump, bef
     const p = hand.players.find((x) => x.playerId === s.playerId);
     return (p ? p.stack : s.stack) > 0;
   }).length;
-  const nightOver = !!t && hand.done && (aliveAfter <= 1 || game.session.handNo + 1 >= t.levels.length * t.handsPerLevel);
+  // At the casino the other tables decide when it's over, so the store works that out after the hand.
+  const nightOver = !!t && casinoPlace === undefined && hand.done && (aliveAfter <= 1 || game.session.handNo + 1 >= t.levels.length * t.handsPerLevel);
   const heroOut = !!t && (hi < 0 || (hand.done && hand.players[hi].stack === 0));
-  const place = aliveAfter + 1;
-  const nth = (n: number) => `${n}${n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'}`;
+  const place = casinoPlace ?? aliveAfter + 1;
+  const nth = ordinal;
 
   let body;
   if (t && hi < 0) {
@@ -99,7 +102,7 @@ export function ActionPanel({ game, hand, heroTurn, ff, setFf, onNext, bump, bef
           {cards}
           <div className="flex min-w-0 flex-col gap-0.5">
             <span className="text-[13px] text-muted">{hand.street[0].toUpperCase() + hand.street.slice(1)} · {game.labels[hi]}</span>
-            <span className="tabular font-display text-base font-semibold">{legal.canCheck ? (isBet ? 'Check or bet' : 'Check or raise') : `To call $${legal.callAmount}`} · pot ${pot}</span>
+            <span className="tabular font-display text-base font-semibold">{legal.canCheck ? (isBet ? 'Check or bet' : 'Check or raise') : `To call ${amt(legal.callAmount)}`} · pot {amt(pot)}</span>
             {!legal.canCheck && hand.street !== 'preflop' && <span className="text-xs text-muted">Calling needs {Math.round((legal.callAmount / (pot + legal.callAmount)) * 100)}% equity</span>}
           </div>
         </div>
@@ -114,7 +117,7 @@ export function ActionPanel({ game, hand, heroTurn, ff, setFf, onNext, bump, bef
               <label htmlFor="amt" className="text-xs text-muted">{isBet ? 'Bet' : 'Raise to'}</label>
               <input id="amt" type="range" min={legal.minRaiseTo} max={legal.maxRaiseTo} step={1} value={raiseTo} onChange={(e) => setRaiseTo(Number(e.target.value))}
                 className="slider h-8 min-w-0 flex-1" style={{ '--fill': `${legal.maxRaiseTo > legal.minRaiseTo ? ((raiseTo - legal.minRaiseTo) / (legal.maxRaiseTo - legal.minRaiseTo)) * 100 : 100}%` } as CSSProperties} />
-              <span className="tabular min-w-[48px] text-right font-display text-[15px] font-semibold">${raiseTo}</span>
+              <span className="tabular min-w-[48px] text-right font-display text-[15px] font-semibold">{amt(raiseTo)}</span>
             </div>
           </>
         )}
@@ -122,10 +125,10 @@ export function ActionPanel({ game, hand, heroTurn, ff, setFf, onNext, bump, bef
         <div className="grid grid-cols-3 gap-2">
           <Btn kind="fold" className="h-14" onClick={() => act({ type: 'fold' })}>Fold</Btn>
           <Btn kind="call" className="h-14" onClick={() => act(legal.canCheck ? { type: 'check' } : { type: 'call' })}>
-            {legal.canCheck ? 'Check' : `Call $${legal.callAmount}`}
+            {legal.canCheck ? 'Check' : `Call ${amt(legal.callAmount)}`}
           </Btn>
           <Btn kind="raise" className="h-14" disabled={!legal.canRaise} onClick={() => act({ type: 'raise', to: raiseTo })}>
-            {allIn ? `All-in $${raiseTo}` : `${isBet ? 'Bet' : 'Raise'} $${raiseTo}`}
+            {allIn ? `All-in ${amt(raiseTo)}` : `${isBet ? 'Bet' : 'Raise'} ${amt(raiseTo)}`}
           </Btn>
         </div>
       </>

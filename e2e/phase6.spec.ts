@@ -205,3 +205,47 @@ test('after 12 nights the final table plays out without you and the pot is split
   await expect(page.getByText('$0', { exact: true }).first()).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test('the casino: your share of the pot buys a seat, the field plays down, and you get a finish and a payout', async ({ page }) => {
+  const errors = watch(page);
+  await plantFinishedSeason(page);
+  // Add the final table and a prize with your share to the planted season.
+  await page.evaluate(async () => {
+    await new Promise<void>((resolve) => {
+      const req = indexedDB.open('garage-game');
+      req.onsuccess = () => {
+        const tx = req.result.transaction('settings', 'readwrite');
+        const store = tx.objectStore('settings');
+        const get = store.get('season');
+        get.onsuccess = () => {
+          const s = get.result.value;
+          s.finalTable = { sessionId: 'x', playedAt: '2026-12-01', order: ['hero', 'ph_alex'], winner: 'hero', endedLevel: 9, simulated: false };
+          s.prize = { pool: 1080, seasonWinner: 'ph_alex', finalWinner: 'hero', shares: { ph_alex: 540, hero: 540 } };
+          store.put({ key: 'season', value: s });
+        };
+        tx.oncomplete = () => { req.result.close(); resolve(); };
+      };
+    });
+  });
+  await page.reload();
+  await page.getByRole('button', { name: 'Season: your casino trip' }).click();
+  await page.getByRole('button', { name: 'Go to the casino' }).click();
+  await expect(page.getByRole('heading', { name: 'The Daily Deepstack' })).toBeVisible();
+  await page.getByRole('button', { name: 'Take your seat' }).click();
+  await expect(page.getByText(/^36 left · 5 paid$/)).toBeVisible();
+  for (let i = 0; i < 25; i++) {
+    const next = page.getByRole('button', { name: 'Next hand' });
+    if (await next.count()) await next.click({ timeout: 1000 }).catch(() => {});
+    else {
+      const fold = page.getByRole('button', { name: 'Fold', exact: true });
+      if (await fold.count()) await fold.click({ timeout: 1000 }).catch(() => {});
+      else { const c = page.getByRole('button', { name: 'Check', exact: true }); if (await c.count()) await c.click({ timeout: 1000 }).catch(() => {}); }
+    }
+    await page.waitForTimeout(100);
+  }
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await page.getByRole('button', { name: 'Leave: the event finishes without you' }).click();
+  await expect(page.getByRole('heading', { name: 'The casino' })).toBeVisible();
+  await expect(page.getByText(/^The Daily Deepstack: \d+(st|nd|rd|th) of 36/)).toBeVisible();
+  expect(errors).toEqual([]);
+});

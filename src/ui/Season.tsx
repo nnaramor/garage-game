@@ -134,7 +134,15 @@ function Champions({ season, name }: { season: SeasonT; name: (id: string) => st
       <ul className="flex flex-col gap-0.5">
         {Object.entries(p.shares).map(([id, amt]) => <li key={id}>{name(id)}: ${amt} toward a casino buy-in.</li>)}
       </ul>
-      {mine > 0 && <p className="font-semibold text-ink">That's you: ${mine} for the casino. The casino event is the next update; your buy-in will be waiting.</p>}
+      {mine > 0 && !season.casino && (
+        <>
+          <p className="font-semibold text-ink">That's you: ${mine} for the casino.</p>
+          <Btn kind="primary" onClick={() => useApp.getState().go('casino')}>Go to the casino</Btn>
+        </>
+      )}
+      {season.casino && (
+        <p className="text-ink">At the casino you finished {ord(season.casino.place)} of {season.casino.field}{season.casino.payout ? ` and cashed $${season.casino.payout.toLocaleString('en-US')}` : ''}.</p>
+      )}
       <div>
         <p className="kicker mb-1">FINAL TABLE{f.simulated ? ' (WITHOUT YOU)' : ''}</p>
         <ol className="flex flex-col gap-0.5">

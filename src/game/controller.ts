@@ -294,12 +294,33 @@ export class GameController {
       sb: h.cfg.sb,
       bb: h.cfg.bb,
       ...(this.session.rules.tournament ? { tournament: true } : {}),
+      ...(this.session.rules.chipsOnly ? { chips: true } : {}),
     };
     const rep = this.session.finishHand();
     for (const id of rep.rebuys) this.record.rebuys[id] = (this.record.rebuys[id] ?? 0) + 1;
     this.record.hands = this.session.handNo;
     this.record.net = Object.fromEntries(this.session.seats.flatMap((s) => (s ? [[s.playerId, s.stack - s.invested]] : [])));
     return rec;
+  }
+
+  /** Multi-table events: take a player off this table between hands, with everything that travels with them. */
+  transferOut(id: string): { profile: Profile; runtime: BotRuntime; stack: number } | null {
+    const p = this.profiles.get(id), rt = this.runtimes.get(id);
+    const seat = this.session.leave(id);
+    if (!p || !rt || !seat) return null;
+    this.profiles.delete(id); this.runtimes.delete(id); this.reads.delete(id);
+    return { profile: p, runtime: rt, stack: seat.stack };
+  }
+
+  /** …and sit them here, in the first empty seat. Returns false if the table is full. */
+  transferIn(t: { profile: Profile; runtime: BotRuntime; stack: number }): boolean {
+    const seat = this.session.seats.findIndex((s) => !s);
+    if (seat < 0) return false;
+    this.profiles.set(t.profile.id, t.profile);
+    this.runtimes.set(t.profile.id, t.runtime);
+    this.reads.set(t.profile.id, { drawChaser: false });
+    this.session.seatWithStack(t.profile.id, seat, t.stack);
+    return true;
   }
 
   /** Tourney nights: one player has every chip, or the last level is done. */

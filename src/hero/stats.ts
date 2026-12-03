@@ -42,7 +42,7 @@ export function heroNumbers(records: HandRecord[]): HeroNumbers {
     let h: Hand;
     try { h = replayHand(rec); } catch { continue; }
     n.hands++;
-    n.net += rec.result.net[rec.heroIdx];
+    if (!rec.chips) n.net += rec.result.net[rec.heroIdx];
     let vol = false, raisedPre = false, saw = false, hadDrawOnTurn = false;
     for (const e of rec.events) {
       if (e.kind !== 'action') continue;

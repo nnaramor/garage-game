@@ -12,8 +12,9 @@ import { guestIsCurrent, guestProfile } from '../bankroll/guest';
 import { HERO } from '../game/controller';
 import { NIGHTS, finalRules, newSeason, nextNight, qualifiers, recordFinal, recordNight, tourneyRules, type Season } from '../season/season';
 import type { InfoMode } from '../db/records';
+import { CasinoRun, eventFor, payoutFor, type CasinoNews } from '../casino/casino';
 
-export type Screen = 'home' | 'season' | 'roster' | 'table' | 'results' | 'players' | 'data' | 'progress' | 'hero' | 'broke' | 'editor' | 'logHand' | 'luck' | 'drills' | 'history' | 'leaks';
+export type Screen = 'home' | 'season' | 'casino' | 'roster' | 'table' | 'results' | 'players' | 'data' | 'progress' | 'hero' | 'broke' | 'editor' | 'logHand' | 'luck' | 'drills' | 'history' | 'leaks';
 export type CheckpointFreq = 'every' | 'big' | 'random' | 'off';
 export type Speed = 'slow' | 'normal' | 'fast';
 
@@ -99,6 +100,13 @@ interface AppState {
   playFinalTable(mode: InfoMode): void;
   /** You didn't make it: the final table plays out without you. */
   simulateFinalTable(): Promise<void>;
+  /** The casino event your share of the prize buys, while you're playing it. */
+  casino: CasinoRun | null;
+  /** The latest table breaks, bubbles and bust-outs, for the table screen. */
+  casinoNews: CasinoNews[];
+  startCasino(mode: InfoMode): void;
+  /** You're out (or want it over): the rest of the event plays without you, then the payout. */
+  finishCasino(): Promise<void>;
 }
 
 /** The regulars a season rotates through: your real players (no stand-ins, strangers or special guests). */
@@ -128,6 +136,8 @@ export const useApp = create<AppState>((set, get) => ({
   allProfiles: [],
   bankNote: null,
   season: null,
+  casino: null,
+  casinoNews: [],
 
   async init() {
     const { persisted } = await initStorage();
@@ -138,7 +148,7 @@ export const useApp = create<AppState>((set, get) => ({
     let bank = ((await db.settings.get('bankroll'))?.value as Bankroll | undefined) ?? freshBankroll();
     for (const s of await db.sessions.orderBy('startedAt').toArray()) {
       // Final tables are played for the trip, not money: they never touch your lifetime total.
-      if (s.hands > 0 && !s.season?.final && !bank.settled.includes(s.id)) bank = applySession(bank, s.id, s.net[HERO] ?? 0, s.endedAt ?? s.startedAt).next;
+      if (s.hands > 0 && !s.season?.final && !s.casino && !bank.settled.includes(s.id)) bank = applySession(bank, s.id, s.net[HERO] ?? 0, s.endedAt ?? s.startedAt).next;
     }
     await db.settings.put({ key: 'bankroll', value: bank });
     if (bank.guestUnlocked) {
@@ -202,6 +212,20 @@ export const useApp = create<AppState>((set, get) => ({
     const fb = feedbackLog.get(game.hand);
     const rec = game.finishHand();
     if (fb?.length) rec.feedback = fb;
+    const run = get().casino;
+    if (run && run.heroGame === game) {
+      // The other tables play their hand, then busts and table moves.
+      await db.hands.put(rec);
+      const news = run.afterHand();
+      if (!run.heroAlive || run.finished || game.tournamentOver || game.session.occupied().length < 2) {
+        game.hand = null;
+        await get().finishCasino();
+        return;
+      }
+      game.startHand();
+      set({ tick: get().tick + 1, casinoNews: news.length ? news : get().casinoNews });
+      return;
+    }
     // A finished tourney night goes straight to the results.
     if (game.tournamentOver) {
       await db.hands.put(rec);
@@ -262,6 +286,49 @@ export const useApp = create<AppState>((set, get) => ({
     });
     set({ game });
     await get().playOutNight();
+  },
+
+  startCasino(mode) {
+    const s = get().season;
+    const ticket = s?.prize?.shares[HERO] ?? 0;
+    if (!s || !ticket || s.casino || get().game) return;
+    const ev = eventFor(ticket);
+    // Special guests you've unlocked might be in the field too.
+    const extras = get().profiles.filter((p) => p.id === 'guest_special');
+    const run = new CasinoRun(ev, Date.now() % 2 ** 30, mode, extras);
+    run.heroGame.startHand();
+    set({ casino: run, casinoNews: [{ text: `${ev.name}: ${ev.field} players, ${run.paidPlaces} paid. You're at table ${run.heroTableNo}.`, you: true }], game: run.heroGame, screen: 'table', tick: get().tick + 1 });
+  },
+
+  async finishCasino() {
+    const run = get().casino;
+    const s = get().season;
+    if (!run || !s) return;
+    const g = run.heroGame;
+    // A hand still on the table hasn't been settled yet (saveHand clears it once it has): finish it first,
+    // folding if you're leaving in the middle of it.
+    if (g.hand) {
+      while (!g.hand.done) { if (g.isHeroTurn()) g.heroAct({ type: 'fold' }); else g.botStep(); }
+      const rec = g.finishHand();
+      await db.hands.put(rec);
+      run.afterHand();
+    }
+    g.hand = null;
+    if (!run.finished) run.playOut();
+    if (run.heroPlace === null) run.settleByStacks();
+    const place = run.heroPlace ?? run.event.field;
+    const payout = payoutFor(run.event, place);
+    const record = g.endSession();
+    record.casino = { event: run.event.id, name: run.event.name, field: run.event.field, entry: run.event.entry, place, payout,
+      top: [...run.places.entries()].sort((a, b) => a[1] - b[1]).slice(0, Math.max(run.paidPlaces, 9)).map(([id, pl]) => ({ name: run.names.get(id) ?? id, place: pl, payout: payoutFor(run.event, pl), you: id === HERO })) };
+    await db.sessions.put(record);
+    const next = { ...s, casino: { event: run.event.id, name: run.event.name, field: run.event.field, entry: run.event.entry, place, payout, playedAt: new Date().toISOString() } };
+    await db.settings.put({ key: 'season', value: next });
+    // The ticket came from the prize; whatever you cash is new money.
+    const before = get().bankroll;
+    const { next: bank, events } = applySession(before, record.id, payout);
+    await db.settings.put({ key: 'bankroll', value: bank });
+    set({ season: next, bankroll: bank, bankNote: { before, after: bank, events }, casino: null, casinoNews: [], results: { record, game: g }, game: null, screen: 'results', handsStored: await db.hands.count() });
   },
 
   async playOutNight() {

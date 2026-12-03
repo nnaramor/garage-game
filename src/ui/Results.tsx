@@ -8,6 +8,7 @@ import { Btn, Screen, signed } from './bits';
 import { Assessment } from './Assessment';
 import { BankNote } from './Bankroll';
 import { Standings } from './Season';
+import { ordinal } from '../casino/casino';
 
 export function Results() {
   const { results, go, season, profiles } = useApp();
@@ -17,7 +18,22 @@ export function Results() {
   const bots = [...game.runtimes.keys()];
 
   return (
-    <Screen title={record.season?.final ? 'Final table' : record.season && season ? `${season.nights[record.season.night]?.month ?? 'Tourney'} night` : 'Session results'} kicker={`${record.hands} HANDS`} back={() => go('home')}>
+    <Screen title={record.casino ? 'The casino' : record.season?.final ? 'Final table' : record.season && season ? `${season.nights[record.season.night]?.month ?? 'Tourney'} night` : 'Session results'} kicker={`${record.hands} HANDS`} back={() => go('home')}>
+      {record.casino && (
+        <section className="flex flex-col gap-2 rounded-xl border border-gold-line bg-gold-tint p-4 text-sm leading-5 text-gold-ink">
+          <p className="font-display text-lg font-semibold text-ink">{record.casino.name}: {ordinal(record.casino.place)} of {record.casino.field}{record.casino.payout ? `, $${record.casino.payout.toLocaleString('en-US')}` : ''}.</p>
+          <ol className="flex flex-col gap-0.5">
+            {record.casino.top.map((t) => (
+              <li key={t.place} className={`flex justify-between ${t.you ? 'font-semibold text-ink' : ''}`}>
+                <span>{ordinal(t.place)} · {t.name}</span>
+                <span className="tabular">{t.payout ? `$${t.payout.toLocaleString('en-US')}` : ''}</span>
+              </li>
+            ))}
+          </ol>
+          {record.casino.place > record.casino.top.length && <p className="font-semibold text-ink">{ordinal(record.casino.place)} · You</p>}
+          <p className="text-xs text-muted">The entry came from the season pot; {record.casino.payout ? 'your cash went into your lifetime money.' : 'no cash this time.'}</p>
+        </section>
+      )}
       {record.season?.final && season?.finalTable && season.prize && (
         <section className="flex flex-col gap-2 rounded-xl border border-gold-line bg-gold-tint p-4 text-sm leading-5 text-gold-ink">
           <p className="font-display text-lg font-semibold text-ink">{game.nameOf(season.finalTable.winner)} {season.finalTable.winner === HERO ? 'win' : 'wins'} the final table.</p>
@@ -37,7 +53,7 @@ export function Results() {
           <Btn onClick={() => go('season')}>Full standings</Btn>
         </section>
       )}
-      {!record.season?.final && <ol className="flex flex-col divide-y divide-raised-2 rounded-xl border border-line bg-surface">
+      {!record.season?.final && !record.casino && <ol className="flex flex-col divide-y divide-raised-2 rounded-xl border border-line bg-surface">
         {rows.map(([id, net]) => (
           <li key={id} className={`flex min-h-12 items-center justify-between px-3 ${id === HERO ? 'bg-raised' : ''}`}>
             <span className="font-semibold">{game.nameOf(id)}</span>
@@ -52,7 +68,7 @@ export function Results() {
 
       {!record.season?.final && <BankNote />}
 
-      <Assessment record={record} game={game} />
+      {!record.casino && <Assessment record={record} game={game} />}
 
       {game.corrections > 0 && (
         <p className="rounded-xl border border-gold-line bg-gold-tint px-3 py-2 text-sm text-gold-soft">Rules corrections tonight: {game.corrections}. Worth it.</p>

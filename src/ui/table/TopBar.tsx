@@ -1,8 +1,9 @@
 import { HERO, type GameController } from '../../game/controller';
 import { signed } from '../bits';
 import { wonAmount } from './handView';
+import { amt } from './money';
 
-export function TopBar({ game, onMenu, revealing = false }: { game: GameController; onMenu: () => void; revealing?: boolean }) {
+export function TopBar({ game, onMenu, revealing = false, right }: { game: GameController; onMenu: () => void; revealing?: boolean; right?: string }) {
   // Include the hand in progress: chips in front of you this hand aren't lost yet.
   const h = game.hand;
   const me = h?.players[game.heroIdx];
@@ -19,12 +20,16 @@ export function TopBar({ game, onMenu, revealing = false }: { game: GameControll
         <span className="rounded-full bg-raised-2 px-2.5 py-1 font-display text-xs font-semibold tracking-[.04em] text-gold">{modeName}</span>
         {game.session.rules.tournament ? (
           <span className="tabular font-display text-xs text-muted" title={`${game.session.handsToNextLevel} hands until the blinds go up`}>
-            Level {game.session.level + 1} · ${game.session.blinds[0]}/${game.session.blinds[1]}
+            Level {game.session.level + 1} · {amt(game.session.blinds[0])}/{amt(game.session.blinds[1])}
           </span>
         ) : (
           <span className="tabular font-display text-xs text-muted">Hand {game.session.handNo + 1}</span>
         )}
-        <span className={`tabular min-w-[52px] font-display text-sm font-semibold ${net >= 0 ? 'text-win' : 'text-loss'}`}>{signed(net)}</span>
+        {right ? (
+          <span className="tabular font-display text-xs font-semibold text-ink-soft">{right}</span>
+        ) : (
+          <span className={`tabular min-w-[52px] font-display text-sm font-semibold ${net >= 0 ? 'text-win' : 'text-loss'}`}>{signed(net)}</span>
+        )}
       </div>
       <span className="w-11" />
     </header>

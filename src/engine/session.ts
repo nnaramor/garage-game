@@ -9,6 +9,8 @@ export interface SessionRules {
   /** Rebuy automatically when the stack is below this after a hand. 0 = only when felted. */
   rebuyBelow: number;
   sevenDeuceBounty: number;
+  /** Chips aren't dollars (casino events): hand results stay out of your money stats. */
+  chipsOnly?: boolean;
   /** Taken from each player when they sit down, on top of the buy-in (tourney nights). Counts against their net. */
   rake?: number;
   /** A freezeout: rising blinds, no rebuys. */
@@ -64,12 +66,31 @@ export class Session {
     this.seats[seat] = { playerId, stack: this.rules.buyIn, invested: this.rules.buyIn + (this.rules.rake ?? 0), rebuys: 0 };
   }
 
+  /** Sit someone with a given stack (a player moved from another table in a multi-table tournament). */
+  seatWithStack(playerId: string, seat: number, stack: number) {
+    if (this.seats[seat]) throw new Error(`Seat ${seat} is taken`);
+    this.seats[seat] = { playerId, stack, invested: stack, rebuys: 0 };
+    this.fixButton();
+  }
+
+  /** Between hands: make sure the button sits on someone who still has chips. */
+  fixButton() {
+    const s = this.seats[this.button];
+    if (s && s.stack > 0) return;
+    const n = this.seats.length;
+    for (let k = 1; k <= n; k++) {
+      const i = (this.button + k) % n;
+      if (this.seats[i] && this.seats[i]!.stack > 0) { this.button = i; return; }
+    }
+  }
+
   /** Leave the table. Returns the seat record so the session result keeps their net. */
   leave(playerId: string): SessionSeat | null {
     const i = this.seats.findIndex((s) => s?.playerId === playerId);
     if (i < 0) return null;
     const s = this.seats[i];
     this.seats[i] = null;
+    if (this.occupied().length) this.fixButton();
     return s;
   }
 

@@ -1,6 +1,7 @@
 import type { Hand, HandEvent } from '../../engine/hand';
 import type { GameController } from '../../game/controller';
 import { summarize, type HandSummary } from '../../coach/handSummary';
+import { amt } from './money';
 
 export function lastActionLabel(h: Hand, idx: number): string | null {
   let label: string | null = null;
@@ -11,7 +12,7 @@ export function lastActionLabel(h: Hand, idx: number): string | null {
     if (e.street !== h.street) continue;
     if (e.player === idx) {
       const a = e.action;
-      label = a.type === 'raise' ? `${e.allIn ? 'All-in' : betMade ? 'Raise' : 'Bet'} $${a.to}` : a.type === 'call' ? (e.allIn ? 'All-in' : 'Call') : a.type === 'check' ? 'Check' : 'Fold';
+      label = a.type === 'raise' ? `${e.allIn ? 'All-in' : betMade ? 'Raise' : 'Bet'} ${amt(a.to)}` : a.type === 'call' ? (e.allIn ? 'All-in' : 'Call') : a.type === 'check' ? 'Check' : 'Fold';
     }
     if (e.action.type === 'raise') betMade = true;
   }
@@ -57,7 +58,7 @@ export function recentActions(h: Hand, nameOf: (i: number) => string, n = 3): st
     const s = you ? '' : 's';
     const a = e.action;
     if (a.type === 'raise') {
-      out.push(e.allIn ? `${who} ${you ? 'are' : 'is'} all-in for $${a.to}` : betMade || e.street === 'preflop' ? `${who} raise${s} to $${a.to}` : `${who} bet${s} $${a.to}`);
+      out.push(e.allIn ? `${who} ${you ? 'are' : 'is'} all-in for ${amt(a.to)}` : betMade || e.street === 'preflop' ? `${who} raise${s} to ${amt(a.to)}` : `${who} bet${s} ${amt(a.to)}`);
       betMade = true;
     } else if (a.type === 'call') out.push(`${who} call${s}${e.allIn ? ' all-in' : ''}`);
     else if (a.type === 'check') out.push(`${who} check${s}`);

@@ -58,6 +58,8 @@ export interface Season {
   nights: SeasonNight[];
   finalTable?: FinalTable;
   prize?: Prize;
+  /** Your casino event, once played with your share of the prize. */
+  casino?: { event: string; name: string; field: number; entry: number; place: number; payout: number; playedAt: string };
 }
 
 /**

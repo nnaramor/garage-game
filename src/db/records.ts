@@ -27,6 +27,8 @@ export interface SessionRecord {
   decisions?: { graded: number; right: number; cost: number; badCalls?: number; badFolds?: number };
   /** Tourney nights: which season and night (0-based), how far it got, and who went out when (first out first). */
   season?: { seasonId: string; night: number; final?: boolean; endedLevel: number; bustOrder: string[]; winner: string | null; standing?: string[] };
+  /** A casino event: your table's session, with how the whole event went. Chips, not dollars; the payout is the money. */
+  casino?: { event: string; name: string; field: number; entry: number; place: number; payout: number; top: { name: string; place: number; payout: number; you: boolean }[] };
 }
 
 export interface HandRecord {
@@ -51,6 +53,8 @@ export interface HandRecord {
   bb?: number;
   /** Played as part of a freezeout (bots play short stacks differently). */
   tournament?: boolean;
+  /** Tournament chips, not dollars (casino events): left out of money totals. */
+  chips?: boolean;
   /** Instant-feedback verdicts on your actions, with the alternatives judged (for the bad-spots drill). */
   feedback?: import('../coach/instant').StoredFeedback[];
 }

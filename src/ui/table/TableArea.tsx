@@ -8,6 +8,7 @@ import { SLOTS, POT_SPOT, betSpot, dealerSpot, pct } from './geometry';
 import { shownCards, summaryFor, wonAmount } from './handView';
 import { Seat } from './Seat';
 import { runoutEquity, tabled } from './runout';
+import { amt } from './money';
 import { SpeechBubble } from './SpeechBubble';
 
 interface Flight { id: number; from: [number, number]; to: [number, number]; amount: number; delay: number }
@@ -43,7 +44,7 @@ export function TableArea({ game, hand, tick, bubbles, onHeroTap, boardCount = h
         />
 
         <div className="tabular absolute left-0 right-0 text-center font-display text-sm font-semibold text-paper-warm" style={{ top: `${(194 / 520) * 100}%` }}>
-          Pot ${potTotal}
+          Pot {amt(potTotal)}
         </div>
         <div className="absolute left-1/2 flex -translate-x-1/2 gap-1.5" style={{ top: `${(222 / 520) * 100}%` }}>
           {[0, 1, 2, 3, 4].map((k) => (hand.board[k] !== undefined && k < boardCount

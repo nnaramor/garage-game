@@ -3,6 +3,7 @@ import type { Hand } from '../../engine/hand';
 import { CardBack, CardFace, PosChip } from '../bits';
 import { ChipPile } from './Chips';
 import { betSpot, pct } from './geometry';
+import { amt } from './money';
 import { lastActionLabel, wonAmount } from './handView';
 
 const ACTION_STYLE: Record<string, string> = {
@@ -33,7 +34,7 @@ export function Seat({ game, hand, idx, seatId, stack, xy, slot, shown, equity, 
   const badgeAt = xy[1] < 120 ? '-bottom-5' : '-top-5';
   const money = (
     <div className="tabular truncate font-display text-[11px] leading-[14px] text-muted">
-      {stack === 0 && idx === undefined ? 'Out' : <>${stack}{equity !== null && !folded ? ` · ${Math.round(equity * 100)}%` : ''}</>}
+      {stack === 0 && idx === undefined ? 'Out' : <>{amt(stack)}{equity !== null && !folded ? ` · ${Math.round(equity * 100)}%` : ''}</>}
     </div>
   );
 
@@ -81,7 +82,7 @@ export function Seat({ game, hand, idx, seatId, stack, xy, slot, shown, equity, 
           {idx !== undefined && <PosChip label={game.labels[idx]} />}
         </div>
         {won > 0 && (
-          <span key={`w${hand.events.length}`} className={`pop-in absolute ${badgeAt} z-[1] whitespace-nowrap rounded-full bg-gold px-2 py-[1px] font-display text-[11px] font-bold text-on-gold shadow-[0_2px_6px_rgba(0,0,0,.4)]`}>+${won}</span>
+          <span key={`w${hand.events.length}`} className={`pop-in absolute ${badgeAt} z-[1] whitespace-nowrap rounded-full bg-gold px-2 py-[1px] font-display text-[11px] font-bold text-on-gold shadow-[0_2px_6px_rgba(0,0,0,.4)]`}>+{amt(won)}</span>
         )}
         {action && !hand.done && (
           <span key={action} className={`pop-in absolute ${badgeAt} z-[1] whitespace-nowrap rounded-full px-2 py-[1px] text-[11px] font-semibold shadow-[0_2px_6px_rgba(0,0,0,.35)] ${ACTION_STYLE[action.split(' ')[0]] ?? 'bg-paper text-card-ink'}`}>{action}</span>
@@ -90,7 +91,7 @@ export function Seat({ game, hand, idx, seatId, stack, xy, slot, shown, equity, 
       {p && p.committed > 0 && !hand.done && (
         <div className="absolute flex -translate-x-1/2 -translate-y-1/2 items-end gap-1" style={pct(betSpot(xy, slot))}>
           <ChipPile key={p.committed} amount={p.committed} size="sm" maxStacks={3} className="pop-in" />
-          <span className="tabular rounded-full bg-black/35 px-1.5 font-display text-[12px] font-semibold leading-[16px] text-paper">${p.committed}</span>
+          <span className="tabular rounded-full bg-black/35 px-1.5 font-display text-[12px] font-semibold leading-[16px] text-paper">{amt(p.committed)}</span>
         </div>
       )}
     </>

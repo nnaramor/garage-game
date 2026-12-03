@@ -3,6 +3,7 @@ import type { Action, Hand } from '../../engine/hand';
 import type { GameController } from '../../game/controller';
 import { judgeAction, logFeedback, prepareSpot, spotKey, storedFeedback, type Feedback, type Spot } from '../../coach/instant';
 import { buzz } from '../haptics';
+import { amtText } from './money';
 
 const TONE = {
   good: { box: 'border-win-line bg-win-tint/95 text-win', mark: '✓' },
@@ -67,7 +68,7 @@ export function FeedbackToast({ f, onClose }: { f: Feedback & { id: number }; on
       <span aria-hidden="true" className="mt-[1px] flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-black/25 font-display text-sm font-bold">{t.mark}</span>
       <span className="min-w-0">
         <span className="block font-display text-[15px] font-semibold leading-5">{f.label}</span>
-        <span className="block text-[12.5px] leading-[17px] text-ink-soft">{f.detail}</span>
+        <span className="block text-[12.5px] leading-[17px] text-ink-soft">{amtText(f.detail)}</span>
       </span>
     </button>
   );
@@ -82,7 +83,7 @@ export function FeedbackList({ items }: { items: Feedback[] }) {
       {items.map((f, k) => (
         <li key={k} className="flex items-baseline gap-2 text-[13px] leading-[18px]">
           <span aria-hidden="true" className={`w-3 shrink-0 font-display font-bold ${f.tone === 'good' ? 'text-win' : f.tone === 'bad' ? 'text-loss' : 'text-gold-soft'}`}>{TONE[f.tone].mark}</span>
-          <span className="min-w-0"><span className="font-semibold">{street(f.street)}: {f.label}.</span> <span className="text-ink-soft">{f.detail}</span></span>
+          <span className="min-w-0"><span className="font-semibold">{street(f.street)}: {f.label}.</span> <span className="text-ink-soft">{amtText(f.detail)}</span></span>
         </li>
       ))}
     </ul>

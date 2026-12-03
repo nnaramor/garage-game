@@ -16,6 +16,7 @@ import { Drills } from './Drills';
 import { History } from './History';
 import { Leaks } from './Leaks';
 import { Season } from './Season';
+import { Casino } from './Casino';
 
 export function App() {
   const { ready, screen, init } = useApp();
@@ -23,6 +24,7 @@ export function App() {
   if (!ready) return <div className="flex h-dvh items-center justify-center font-display text-muted">Shuffling…</div>;
   switch (screen) {
     case 'season': return <Season />;
+    case 'casino': return <Casino />;
     case 'roster': return <Roster />;
     case 'table': return <Table />;
     case 'results': return <Results />;
