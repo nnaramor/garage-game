@@ -13,7 +13,7 @@ export function Menu({ speed, fourColor, onSpeed, onFourColor, onClose, onHome, 
   const setSettings = useApp((st) => st.setSettings);
   return (
     <div className="fade-in fixed inset-0 z-30 flex items-end bg-black/60" onClick={onClose}>
-      <div className="sheet-up mx-auto flex max-h-[92dvh] w-full max-w-[520px] flex-col gap-3 overflow-y-auto overscroll-contain rounded-t-2xl border-t border-line bg-surface p-4 pb-[max(20px,env(safe-area-inset-bottom))]" onClick={(e) => e.stopPropagation()}>
+      <div className="sheet-up mx-auto flex max-h-[92dvh] w-full max-w-[520px] flex-col gap-3 overflow-y-auto [&>*]:shrink-0 overscroll-contain rounded-t-2xl border-t border-line bg-surface p-4 pb-[max(20px,env(safe-area-inset-bottom))]" onClick={(e) => e.stopPropagation()}>
         <div className="mx-auto h-1 w-10 rounded bg-line-strong" />
         <p className="font-display text-xs tracking-[.1em] text-gold">BOT SPEED</p>
         <div className="grid grid-cols-3 gap-2">
@@ -21,7 +21,7 @@ export function Menu({ speed, fourColor, onSpeed, onFourColor, onClose, onHome, 
             <button key={s} onClick={() => onSpeed(s)} aria-pressed={speed === s} className="seg h-11 rounded-xl font-display font-semibold capitalize">{s}</button>
           ))}
         </div>
-        <label className="flex min-h-12 items-center justify-between rounded-xl border border-line bg-raised px-3">
+        <label className="flex min-h-12 items-center justify-between gap-3 rounded-xl border border-line bg-raised px-3 py-2">
           <span>Four-color deck</span>
           <input type="checkbox" checked={fourColor} onChange={(e) => onFourColor(e.target.checked)} className="h-6 w-6 accent-gold" />
         </label>
@@ -47,16 +47,16 @@ export function Menu({ speed, fourColor, onSpeed, onFourColor, onClose, onHome, 
         </label>
         <label className="flex min-h-12 items-center justify-between gap-3 rounded-xl border border-line bg-raised px-3 py-2">
           <span>
-            <span className="block">Peek mode: hold your cards to look</span>
+            <span className="block">Peek mode: cards face down, hold Look to see them</span>
             <span className="block text-xs text-muted">Like a real table: look, then remember. Players who are paying attention can see you look again after the flop, and some read something into it.</span>
           </span>
-          <input type="checkbox" checked={peekMode} onChange={(e) => void setSettings({ peekMode: e.target.checked })} />
+          <input type="checkbox" checked={peekMode} onChange={(e) => void setSettings({ peekMode: e.target.checked, peekModeChosen: true })} />
         </label>
-        <label className="flex min-h-12 items-center justify-between rounded-xl border border-line bg-raised px-3">
+        <label className="flex min-h-12 items-center justify-between gap-3 rounded-xl border border-line bg-raised px-3 py-2">
           <span>Deal the next hand automatically</span>
           <input type="checkbox" checked={autoNext} onChange={(e) => void setSettings({ autoNext: e.target.checked })} className="h-6 w-6 accent-gold" />
         </label>
-        <label className="flex min-h-12 items-center justify-between rounded-xl border border-line bg-raised px-3">
+        <label className="flex min-h-12 items-center justify-between gap-3 rounded-xl border border-line bg-raised px-3 py-2">
           <span>Table talk (speech bubbles and quick chat)</span>
           <input type="checkbox" checked={banterOn} onChange={(e) => void setSettings({ banter: e.target.checked })} className="h-6 w-6 accent-gold" />
         </label>

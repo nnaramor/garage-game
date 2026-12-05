@@ -122,19 +122,17 @@ test('losing everything shows game over, and starting over works', async ({ page
   await expect(page.getByText('$1,000')).toBeVisible();
 });
 
-test('peek mode: cards stay face down until you hold them, and the table can catch you looking', async ({ page }) => {
+test('peek mode (on by default): cards stay face down until you hold Look, and the table can catch you looking', async ({ page }) => {
   const errors = watchErrors(page);
   await importPack(page);
   await startSession(page, ['Caller', 'Sharp', 'Moody']);
-  await page.getByRole('button', { name: 'Menu' }).click();
-  await page.getByLabel(/Peek mode/).check();
-  await page.mouse.click(195, 20);
 
   const cards = page.getByTestId('peek-cards');
+  const look = page.getByTestId('peek-button');
   await expect(cards).toBeVisible();
   await expect(cards.locator('.card-face')).toHaveCount(0);
   const hold = async (check?: () => Promise<void>) => {
-    const box = (await cards.boundingBox())!;
+    const box = (await look.boundingBox())!;
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.down();
     if (check) await check();
@@ -146,10 +144,18 @@ test('peek mode: cards stay face down until you hold them, and the table can cat
   // Look at your cards on every turn; sooner or later someone catches it after the flop.
   let caught = false;
   for (let i = 0; i < 300 && !caught; i++) {
-    if (await cards.count() && await page.getByRole('button', { name: /^(Check|Call \$\d+)$/ }).count()) await hold();
+    if (await look.count() && await page.getByRole('button', { name: /^(Check|Call \$\d+)$/ }).count()) await hold();
     caught = (await page.getByLabel('saw you peek').count()) > 0;
     if (!caught) await play(page, 1);
   }
   expect(caught).toBe(true);
+  // Turning it off shows your cards again, and stays off.
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await page.getByLabel(/Peek mode/).uncheck();
+  await page.mouse.click(195, 20);
+  await expect(page.getByTestId('peek-button')).toHaveCount(0);
+  await page.reload();
+  await page.getByRole('button', { name: /^Resume:/ }).click();
+  await expect(page.getByTestId('peek-button')).toHaveCount(0);
   expect(errors).toEqual([]);
 });

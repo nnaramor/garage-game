@@ -6,7 +6,7 @@ import { Btn, CardFace } from '../bits';
 import { checkpointRetro } from '../useCheckpoint';
 import { recentActions, summaryFor } from './handView';
 import { Summary } from './Summary';
-import { PeekCards } from './PeekCards';
+import { PeekButton, PeekCards, usePeekHold } from './PeekCards';
 import { peekTells } from '../../coach/tells';
 import { pro } from '../../profiles/pronouns';
 import { feedbackLog } from '../../coach/instant';
@@ -38,10 +38,14 @@ export function ActionPanel({ game, hand, heroTurn, ff, setFf, onNext, bump, bef
     bump();
   };
 
-  const cards = me && (onPeek && !hand.done
-    ? <PeekCards key={hand.cfg.deckSeed} cards={me.hole} dim={me.folded} onPeek={me.folded ? () => {} : onPeek} />
+  // Peek mode: cards face down; hold them, or the Look button on the right (away from the cards), to see them.
+  const peeking = !!onPeek && !!me && !hand.done;
+  const hold = usePeekHold(() => { if (me && !me.folded) onPeek?.(); });
+  const cards = me && (peeking
+    ? <PeekCards cards={me.hole} dim={me.folded} hold={hold} />
     : <div className="flex gap-1.5">{me.hole.map((c) => <CardFace key={c} c={c} size="lg" dim={me.folded} />)}</div>
   );
+  const lookBtn = peeking && !me!.folded ? <PeekButton hold={hold} /> : null;
 
   // Tourney nights: is the night over after this hand, and are you still in it?
   const t = game.session.rules.tournament;
@@ -111,6 +115,7 @@ export function ActionPanel({ game, hand, heroTurn, ff, setFf, onNext, bump, bef
             <span className="tabular font-display text-base font-semibold">{legal.canCheck ? (isBet ? 'Check or bet' : 'Check or raise') : `To call ${amt(legal.callAmount)}`} · pot {amt(pot)}</span>
             {!legal.canCheck && hand.street !== 'preflop' && <span className="text-xs text-muted">Calling needs {Math.round((legal.callAmount / (pot + legal.callAmount)) * 100)}% equity</span>}
           </div>
+          {lookBtn}
         </div>
         {legal.canRaise && (
           <>
@@ -150,6 +155,7 @@ export function ActionPanel({ game, hand, heroTurn, ff, setFf, onNext, bump, bef
             <p className="font-display text-base font-semibold">{waiting} is thinking<span className="dots" aria-hidden="true"><span>.</span><span>.</span><span>.</span></span></p>
             <p className="text-sm text-muted">{inHand ? (me!.allIn ? "You're all-in" : 'Waiting for your turn') : 'You folded'}</p>
           </div>
+          {lookBtn}
         </div>
         <ol className="flex min-h-0 flex-1 flex-col justify-end gap-0.5 overflow-hidden border-l-2 border-line pl-3 text-[13px] leading-5" aria-label="Recent action">
           {recentActions(hand, (i) => game.nameOf(hand.players[i].playerId), 4, game.botPeeks.map((b) => ({ at: b.at, text: `${game.nameOf(b.playerId)} looks at ${pro(game.profiles.get(b.playerId)).his} cards again` }))).map((t, k, xs) => (

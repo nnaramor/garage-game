@@ -77,8 +77,7 @@ export function Table() {
         <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex justify-center [&>*]:pointer-events-auto">
           {atCasino && casinoNews.length > 0 ? <CasinoNewsPill news={casinoNews} /> : <Pegged game={game} tick={tick} />}
         </div>
-        {/* Peek mode: a verdict could name your hand, so it waits for the end-of-hand summary. */}
-        {fb.shown && !chatOpen && !(settings.peekMode && !hand.done) && (
+        {fb.shown && !chatOpen && (
           <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20">
             <FeedbackToast f={fb.shown} onClose={fb.dismiss} />
           </div>

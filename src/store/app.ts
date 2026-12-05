@@ -34,6 +34,8 @@ export interface Settings {
   haptics: boolean;
   /** Your cards stay face down: hold them to look, and the table can see you do it. */
   peekMode: boolean;
+  /** You've set peek mode yourself (until then it's switched on for you, as the default changed to on). */
+  peekModeChosen?: boolean;
   /** Your own read of your game, filled in once, to compare with what the app measures. */
   heroSelf: Record<string, number> | null;
 }
@@ -50,7 +52,7 @@ export const DEFAULT_SETTINGS: Settings = {
   banter: true,
   instantFeedback: true,
   haptics: true,
-  peekMode: false,
+  peekMode: true,
   heroSelf: null,
 };
 
@@ -182,6 +184,8 @@ export const useApp = create<AppState>((set, get) => ({
     const { persisted } = await initStorage();
     const row = await db.settings.get('settings');
     const settings = { ...DEFAULT_SETTINGS, ...((row?.value as Partial<Settings>) ?? {}) };
+    // Peek mode became the default after some phones had already saved it off: switch it on once, unless you chose.
+    if (!settings.peekModeChosen) settings.peekMode = true;
     set({ persisted, settings, backupDays: await daysSinceBackup(), handsStored: await db.hands.count(), answers: await db.answers.orderBy('id').toArray() });
     // Lifetime money, including any session the app was closed in before it was ended.
     let bank = ((await db.settings.get('bankroll'))?.value as Bankroll | undefined) ?? freshBankroll();
