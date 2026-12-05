@@ -1,3 +1,4 @@
+import type { PeekEvent } from '../bots/peek';
 import { evaluate, categoryOf, Cat } from '../engine/evaluator';
 import type { Hand } from '../engine/hand';
 import { onHeroChat } from '../bots/runtime';
@@ -236,6 +237,17 @@ export class BanterEngine {
   onHeroAllIn(game: GameController): Said[] {
     if (this.rand() > 0.5) return [];
     return this.mark(game, this.spectator(game, (id) => 0.5 * this.talk(game, id), 'allInReact'));
+  }
+
+  /**
+   * Someone caught you peeking after a scary card. Only the ones who think it means something say so,
+   * and the sharp ones (who read it as a miss) keep it to themselves.
+   */
+  onHeroPeek(game: GameController, ev: PeekEvent): Said[] {
+    if (!ev.scare) return [];
+    const talkers = ev.seen.filter((s) => s.read !== 'lacks' && this.quietEnough(game, s.id)).map((s) => s.id);
+    const pick = this.pickWeighted(talkers, (id) => 0.3 * this.talk(game, id));
+    return pick ? this.mark(game, this.say(pick, this.line(game.profiles.get(pick)!, 'heroPeek', this.stateOf(game, pick)))) : [];
   }
 
   /** When the hand ends: winners, big losers, 7-2, called bluffs. */

@@ -58,7 +58,7 @@ test('plays a read-check session end to end and gets an assessment', async ({ pa
   await startSession(page, ['Caller', 'Sharp', 'Moody'], 'Read-check');
   await page.getByRole('button', { name: 'Menu' }).click();
   await page.getByRole('button', { name: 'Every' }).click();
-  await page.mouse.click(195, 80);
+  await page.mouse.click(195, 20);
   let reveals = await play(page, 220);
   // Finish any checkpoint that's still open before leaving the table.
   for (let i = 0; i < 10 && (await page.getByRole('dialog').count()); i++) reveals += await play(page, 1);
@@ -120,4 +120,36 @@ test('losing everything shows game over, and starting over works', async ({ page
   await page.getByRole('button', { name: 'Start over' }).click();
   await expect(page.getByText('LIFETIME')).toBeVisible();
   await expect(page.getByText('$1,000')).toBeVisible();
+});
+
+test('peek mode: cards stay face down until you hold them, and the table can catch you looking', async ({ page }) => {
+  const errors = watchErrors(page);
+  await importPack(page);
+  await startSession(page, ['Caller', 'Sharp', 'Moody']);
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await page.getByLabel(/Peek mode/).check();
+  await page.mouse.click(195, 20);
+
+  const cards = page.getByTestId('peek-cards');
+  await expect(cards).toBeVisible();
+  await expect(cards.locator('.card-face')).toHaveCount(0);
+  const hold = async (check?: () => Promise<void>) => {
+    const box = (await cards.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    if (check) await check();
+    await page.mouse.up();
+  };
+  await hold(async () => { await expect(cards.locator('.card-face')).toHaveCount(2); });
+  await expect(cards.locator('.card-face')).toHaveCount(0);
+
+  // Look at your cards on every turn; sooner or later someone catches it after the flop.
+  let caught = false;
+  for (let i = 0; i < 300 && !caught; i++) {
+    if (await cards.count() && await page.getByRole('button', { name: /^(Check|Call \$\d+)$/ }).count()) await hold();
+    caught = (await page.getByLabel('saw you peek').count()) > 0;
+    if (!caught) await play(page, 1);
+  }
+  expect(caught).toBe(true);
+  expect(errors).toEqual([]);
 });

@@ -33,6 +33,8 @@ export interface Spot {
   heroIdx?: number;
   /** A freezeout: short stacks play all-in or fold. */
   tournament?: boolean;
+  /** This bot saw you peek at your cards after a scary card, and what it took that to mean. */
+  peek?: import('./peek').PeekRead;
 }
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -261,6 +263,9 @@ function postflop(v: SliderValues, spot: Spot, hole: Card[], swagger: boolean): 
   const drawCame = street !== 'flop' && c.texture.maxSuit >= 3 && boardTexture(hand.board.slice(0, -1)).maxSuit < 3;
   const valueHand = bucket === 'nuts' || bucket === 'strong' || bucket === 'medium';
   const thinValue = bucket === 'strong' || bucket === 'medium' || bucket === 'weakMade';
+  // It saw you peek after a scary card: "has it" plays scared of you, "doesn't have it" pushes at you.
+  const peek = spot.peek && spot.heroIdx !== undefined && hand.players[spot.heroIdx] && !hand.players[spot.heroIdx].folded ? spot.peek : undefined;
+  const middling = bucket === 'medium' || bucket === 'weakMade';
 
   if (!facing) {
     let lb = logit(BASE_BET[bucket]) - logit(1 - BASE_BET[bucket]);
@@ -270,6 +275,8 @@ function postflop(v: SliderValues, spot: Spot, hole: Card[], swagger: boolean): 
     if (bucket === 'medium' || bucket === 'weakMade' || bucket === 'strong') lb += 0.8 * sh;
     if (exploit && drawyBoard && valueHand) { lb += 0.8; frac = Math.max(frac * 1.4, 0.75); note += ' · charging your draw'; }
     if (exploit && drawCame && (bucket === 'medium' || bucket === 'weakMade')) { lb -= 0.8; note += ' · careful: your draw may have come in'; }
+    if (peek === 'has' && (middling || isBluffy)) { lb -= 0.7; note += ' · saw you peek: thinks you have it'; }
+    if (peek === 'lacks' && (middling || isBluffy)) { lb += 0.7; note += ' · saw you peek: thinks you missed'; }
     const pBet = 1 / (1 + Math.exp(-lb));
     const raiseTo = clampRaise(frac * pot, legal);
     return { fold: 0, passive: 1 - pBet, aggressive: pBet, raiseTo, note, bucket };
@@ -290,6 +297,10 @@ function postflop(v: SliderValues, spot: Spot, hole: Card[], swagger: boolean): 
   lf += 2 * (needed - 0.25);
   if (opponents > 1 && isBluffy) lr -= 0.7 * (opponents - 1);
   if (exploit && drawCame && thinValue && hand.lastAggressor === spot.heroIdx) { lf += 1.0; lr -= 0.5; note += ' · believes your flush'; }
+  if (peek && hand.lastAggressor === spot.heroIdx) {
+    if (peek === 'has') { if (thinValue) { lf += 0.9; lr -= 0.4; } note += ' · saw you peek: believes you'; }
+    else { if (bucket !== 'air') lf -= 0.9; if (isBluffy) lr += 0.5; note += ' · saw you peek: doesn\'t believe you'; }
+  }
   const [pf, pc, pr] = softmax([lf, lc, lr]);
   const raiseTo = clampRaise(hand.currentBet + Math.max(hand.lastRaiseSize, frac * (pot + legal.callAmount)), legal);
   return { fold: pf, passive: pc, aggressive: pr, raiseTo, note, bucket };

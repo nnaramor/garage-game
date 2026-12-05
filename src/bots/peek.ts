@@ -1,0 +1,81 @@
+import type { Card } from '../engine/cards';
+import { evaluate, categoryOf, Cat } from '../engine/evaluator';
+import { suitOf } from '../engine/cards';
+import type { StreetName } from '../profiles/types';
+import { boardTexture } from './buckets';
+
+/**
+ * Peeking: with peek mode on you only see your cards while you hold them up, and the table can see you do it.
+ * A look right after a scary card (a third card of a suit, a card that makes a straight possible, a pair on
+ * the board) is the classic tell. What it means depends on who's reading: a beginner thinks you're checking
+ * that you made it; a sharp player thinks you'd remember being suited, so you probably didn't.
+ */
+
+/** What just came that might make you look again. */
+export type Scare = 'flush' | 'straight' | 'pair';
+/** What a bot takes a scare-card peek to mean: you have it, or you don't. */
+export type PeekRead = 'has' | 'lacks';
+
+export interface PeekEvent {
+  street: StreetName;
+  /** `hand.events.length` when you peeked: the actions from this index on came after it. */
+  at: number;
+  /** Cards on the board when you peeked. */
+  boardLen: number;
+  scare: Scare | null;
+  /** The bots that saw it, and what they took it to mean (null: noticed, but it told them nothing). */
+  seen: { id: string; read: PeekRead | null }[];
+}
+
+/** Did the latest street bring a scary card? Compares the board with the board before this street. */
+export function scareOf(board: Card[]): Scare | null {
+  if (board.length < 3) return null;
+  const now = boardTexture(board);
+  const before = board.length === 3 ? null : boardTexture(board.slice(0, -1));
+  if (now.maxSuit >= 3 && (!before || before.maxSuit < 3)) return 'flush';
+  if (now.paired && (!before || !before.paired)) return 'pair';
+  if (now.straighty && (!before || !before.straighty)) return 'straight';
+  return null;
+}
+
+/** Did you hold the hand the scary card was about, when you peeked? */
+export function hadIt(hole: Card[], board: Card[], scare: Scare): boolean {
+  if (scare === 'flush') {
+    const counts = [0, 0, 0, 0];
+    for (const c of board) counts[suitOf(c)]++;
+    const s = counts.indexOf(Math.max(...counts));
+    return hole.filter((c) => suitOf(c) === s).length + counts[s] >= 5;
+  }
+  const cat = categoryOf(evaluate([...hole, ...board]));
+  return scare === 'straight' ? cat >= Cat.Straight : cat >= Cat.Trips;
+}
+
+/** Chance one bot catches one peek: attention 1 → about 1 in 10, 5 → about 1 in 3, 10 → about 2 in 3. */
+export const noticeChance = (attention: number) => Math.max(0, Math.min(0.9, 0.03 + 0.065 * attention));
+
+/**
+ * Where a bot starts on what a scare-card peek means, from -1 (you don't have it) to +1 (you do).
+ * Beginners believe the peek; sharp players believe the opposite; the middle ignores it.
+ */
+export const peekPrior = (skill: number) => Math.max(-0.8, Math.min(0.8, ((5.5 - skill) / 4.5) * 0.8));
+
+export function readFromBelief(b: number): PeekRead | null {
+  return b >= 0.25 ? 'has' : b <= -0.25 ? 'lacks' : null;
+}
+
+/** Can this bot learn from seeing your cards after a peek? Beginners never revise. */
+export const learnsPeeks = (skill: number, attention: number) => skill >= 5 && attention >= 4;
+
+/** Move a belief toward what the showdown showed. */
+export const learnPeek = (belief: number, had: boolean) => belief + 0.5 * ((had ? 1 : -1) - belief);
+
+/** What this bot believes about you before the action at `eventIndex`: its latest read from a peek it saw. */
+export function peekReadAt(peeks: PeekEvent[] | undefined, id: string, eventIndex: number): PeekRead | undefined {
+  let read: PeekRead | undefined;
+  for (const p of peeks ?? []) {
+    if (p.at > eventIndex) break;
+    const s = p.seen.find((x) => x.id === id);
+    if (s?.read) read = s.read;
+  }
+  return read;
+}

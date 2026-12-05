@@ -57,6 +57,13 @@ export function Table() {
     return casino!.alive - mine + handAlive + 1;
   })() : undefined;
 
+  // Peek mode: each look at your cards, which the table may catch.
+  const peek = settings.peekMode && game ? () => {
+    const ev = game.heroPeek();
+    bump();
+    if (ev) banter.peeked(ev);
+  } : undefined;
+
   if (!game || !hand) {
     return <div className="p-6"><Btn onClick={() => go('home')}>Home</Btn></div>;
   }
@@ -70,7 +77,8 @@ export function Table() {
         <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex justify-center [&>*]:pointer-events-auto">
           {atCasino && casinoNews.length > 0 ? <CasinoNewsPill news={casinoNews} /> : <Pegged game={game} tick={tick} />}
         </div>
-        {fb.shown && !chatOpen && (
+        {/* Peek mode: a verdict could name your hand, so it waits for the end-of-hand summary. */}
+        {fb.shown && !chatOpen && !(settings.peekMode && !hand.done) && (
           <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20">
             <FeedbackToast f={fb.shown} onClose={fb.dismiss} />
           </div>
@@ -81,8 +89,8 @@ export function Table() {
           </div>
         )}
       </div>
-      <ActionPanel game={game} hand={hand} heroTurn={heroTurn && cp.stage?.kind !== 'ask'} ff={ff} setFf={setFf} onNext={() => void saveHand()} bump={bump} beforeAct={(a) => { fb.before(a); cp.onHeroAct(a); }} onPlayOut={() => void (atCasino ? finishCasino() : playOutNight())} casinoPlace={casinoPlace} revealing={run.revealing} onSkip={run.skip} />
-      {cp.stage?.kind === 'ask' && <AskSheet t={cp.stage.truth} skills={cp.stage.skills} stats={cp.stats} onDone={cp.answered} />}
+      <ActionPanel game={game} hand={hand} heroTurn={heroTurn && cp.stage?.kind !== 'ask'} ff={ff} setFf={setFf} onNext={() => void saveHand()} bump={bump} beforeAct={(a) => { fb.before(a); cp.onHeroAct(a); }} onPlayOut={() => void (atCasino ? finishCasino() : playOutNight())} casinoPlace={casinoPlace} revealing={run.revealing} onSkip={run.skip} onPeek={peek} />
+      {cp.stage?.kind === 'ask' && <AskSheet t={cp.stage.truth} skills={cp.stage.skills} stats={cp.stats} onDone={cp.answered} onPeek={peek} />}
       {cp.stage?.kind === 'reveal' && (
         <RevealSheet t={cp.stage.truth} asked={cp.stage.asked} grades={cp.stage.grades} coaching={cp.stage.coaching} decision={cp.stage.verdict} stats={cp.stats} onClose={cp.close} />
       )}

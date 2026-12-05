@@ -1,3 +1,4 @@
+import type { PeekEvent } from '../bots/peek';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Hand } from '../engine/hand';
 import { HERO, type GameController } from '../game/controller';
@@ -82,5 +83,11 @@ export function useBanter(game: GameController | null, hand: Hand | null, tick: 
     add(replies, 900);
   };
 
-  return { bubbles, chat };
+  /** Someone may say something when they catch you peeking. */
+  const peeked = (ev: PeekEvent) => {
+    if (!enabled || !game) return;
+    add(engineFor(game).onHeroPeek(game, ev), 700);
+  };
+
+  return { bubbles, chat, peeked };
 }

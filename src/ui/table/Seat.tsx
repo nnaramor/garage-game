@@ -53,6 +53,11 @@ export function Seat({ game, hand, idx, seatId, stack, xy, slot, shown, equity, 
                   <svg width="9" height="12" viewBox="0 0 9 12" aria-hidden="true"><rect x="0.75" y="0.75" width="7.5" height="10.5" rx="1.5" fill="none" stroke="currentColor" className="text-ink-soft" strokeWidth="1.3" /></svg>
                 </span>
               )}
+              {game.sawPeek(seatId) && (
+                <span className="pop-in absolute -left-2 -top-2 flex h-[18px] w-[18px] items-center justify-center rounded-full border border-gold-line bg-surface text-gold" aria-label="saw you peek" title="Saw you peek">
+                  <svg width="12" height="8" viewBox="0 0 12 8" aria-hidden="true"><path d="M1 4c1.4-2 3-3 5-3s3.6 1 5 3c-1.4 2-3 3-5 3S2.4 6 1 4z" fill="none" stroke="currentColor" strokeWidth="1.2" /><circle cx="6" cy="4" r="1.4" fill="currentColor" /></svg>
+                </span>
+              )}
               {inHand && (
                 <span className="absolute -bottom-1 -right-4 flex" aria-label="in the hand">
                   <span className="-rotate-12"><CardBack size="xs" /></span>

@@ -3,6 +3,7 @@ import { useApp } from '../store/app';
 import { db } from '../db/db';
 import type { HandRecord, SessionRecord } from '../db/records';
 import { leakReport } from '../training/leaks';
+import { peekLeaks } from '../training/peeks';
 import { heroNumbers, tableView } from '../hero/stats';
 import { Btn, Screen } from './bits';
 
@@ -11,12 +12,14 @@ export function Leaks() {
   const { go, answers, allProfiles } = useApp();
   const [sessions, setSessions] = useState<SessionRecord[]>([]);
   const [table, setTable] = useState<string[] | null>(null);
+  const [hands, setHands] = useState<HandRecord[]>([]);
 
   useEffect(() => {
     void (async () => {
       const ss = (await db.sessions.orderBy('startedAt').toArray());
       setSessions(ss);
       const hands = (await db.hands.toArray()) as HandRecord[];
+      setHands(hands);
       setTable(tableView(heroNumbers(hands), allProfiles.filter((p) => p.adapts.enabled && !p.retired).map((p) => p.name)));
     })();
   }, [allProfiles]);
@@ -29,7 +32,7 @@ export function Leaks() {
       return { name: p?.name ?? neighborNames.get(id) ?? 'a neighbor', gender: p?.gender };
     };
   }, [allProfiles, sessions]);
-  const leaks = useMemo(() => leakReport(answers, sessions, who), [answers, sessions, who]);
+  const leaks = useMemo(() => [...leakReport(answers, sessions, who), ...peekLeaks(hands)].sort((a, b) => b.severity - a.severity), [answers, sessions, who, hands]);
   const max = Math.max(0.01, ...leaks.map((l) => l.severity));
 
   return (

@@ -110,6 +110,8 @@ export function buildCheckpoint(game: GameController, handId: string): { truth: 
     ranges.set(i, inferRange(h, i, {
       profile: prof, sliders: readSliders(prof, st?.mods ?? {}), style: game.style, labels: game.labels,
       dead: [...heroCards, ...board], spotExtras: game.spotExtras(i),
+      // A peek this player caught changes how it played from then on.
+      extrasAt: (k) => ({ peek: game.spotExtrasAt(i, k).peek }),
     }));
   }
   const eq = computeEquity({

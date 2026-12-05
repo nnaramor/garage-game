@@ -14,6 +14,8 @@ export const emptyTendencies = (): HeroTendencies => ({ drawSpots: 0, drawChases
 
 export interface Reads {
   drawChaser: boolean;
+  /** What a peek after a scary card means to this bot, -1 (you don't have it) to +1 (you do). Unset until it first sees one. */
+  peekBelief?: number;
 }
 
 /**

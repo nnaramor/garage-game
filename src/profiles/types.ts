@@ -108,7 +108,9 @@ export type BanterEvent =
   /** Answering someone else's table chatter. */
   | 'chatReply'
   /** Sitting down: the first hand of the session. */
-  | 'entrance';
+  | 'entrance'
+  /** Caught you looking at your cards again after a scary card (peek mode). */
+  | 'heroPeek';
 
 export interface BanterLine {
   text: string;

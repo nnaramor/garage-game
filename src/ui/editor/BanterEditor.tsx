@@ -26,6 +26,7 @@ const EVENTS: [BanterEvent, string][] = [
   ['reactBrag', 'You brag about 7-2'],
   ['correctTerm', 'Corrects your rules talk'],
   ['idle', 'Idle chatter'],
+  ['heroPeek', 'Catches you re-checking your cards'],
 ];
 
 export function BanterEditor({ banter, states, set, P }: { banter: Profile['banter']; states: StateDef[]; set: (b: Profile['banter']) => void; P: Pronouns }) {

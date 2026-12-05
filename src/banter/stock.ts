@@ -189,6 +189,15 @@ export const STOCK: Partial<Record<BanterEvent, StockLine[]>> = {
     'green|Wait, what does all-in mean again? Oh. Oh no.',
     'Oh, it’s happening.', 'Somebody hold my drink.', 'Big swing.', 'Here comes the sweat.', 'This one decides the night.', 'Nobody touch the table.', 'Deal it slow.', 'Run it, dealer.', 'terse|Oof.', 'loud|THIS IS IT!',
   ]),
+  heroPeek: parse([
+    'Forget what you had?', 'Still there?', "They didn't change.", 'Checking again, huh?', 'Saw that.', 'Looked twice. Noted.',
+    'Something you want to tell us?', "Don't worry, they're still yours.", 'That card scare you?', 'Interesting time to look.',
+    'loud|Somebody is double-checking!', 'loud|Ooh, look who peeked!',
+    'terse|Hm.', 'terse|Noted.',
+    'grump|Just play the hand.', 'grump|Every time.',
+    'nerd|You know that’s a tell, right?', 'nerd|Classic re-check after the scare card.',
+    'green|I do that too. I never remember mine.',
+  ]),
   chatReply: parse([
     'Ha.', 'Says you.', 'Every week with this.', 'True.', 'Can confirm.', 'Big if true.', 'No comment.', 'Facts.', 'Okay, sure.',
     "Here we go.", 'Don’t get started.', 'Not this again.', 'Same.', 'Agreed.', 'Ha. Good one.', 'You said that last week.',

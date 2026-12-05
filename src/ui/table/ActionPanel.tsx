@@ -6,12 +6,15 @@ import { Btn, CardFace } from '../bits';
 import { checkpointRetro } from '../useCheckpoint';
 import { recentActions, summaryFor } from './handView';
 import { Summary } from './Summary';
+import { PeekCards } from './PeekCards';
 import { feedbackLog } from '../../coach/instant';
 import { amt } from './money';
 import { ordinal } from '../../casino/casino';
 
-export function ActionPanel({ game, hand, heroTurn, ff, setFf, onNext, bump, beforeAct, onPlayOut, revealing = false, onSkip, casinoPlace }: {
+export function ActionPanel({ game, hand, heroTurn, ff, setFf, onNext, bump, beforeAct, onPlayOut, revealing = false, onSkip, casinoPlace, onPeek }: {
   game: GameController; hand: Hand; heroTurn: boolean; ff: boolean; setFf: (v: boolean) => void; onNext: () => void; bump: () => void; beforeAct: (a: Action) => void; onPlayOut: () => void; revealing?: boolean; onSkip?: () => void; casinoPlace?: number;
+  /** Peek mode: your cards stay face down until you hold them, and this is called on each look. */
+  onPeek?: () => void;
 }) {
   const hi = game.heroIdx;
   const me = hi >= 0 ? hand.players[hi] : null;
@@ -33,8 +36,9 @@ export function ActionPanel({ game, hand, heroTurn, ff, setFf, onNext, bump, bef
     bump();
   };
 
-  const cards = me && (
-    <div className="flex gap-1.5">{me.hole.map((c) => <CardFace key={c} c={c} size="lg" dim={me.folded} />)}</div>
+  const cards = me && (onPeek && !hand.done
+    ? <PeekCards key={hand.cfg.deckSeed} cards={me.hole} dim={me.folded} onPeek={me.folded ? () => {} : onPeek} />
+    : <div className="flex gap-1.5">{me.hole.map((c) => <CardFace key={c} c={c} size="lg" dim={me.folded} />)}</div>
   );
 
   // Tourney nights: is the night over after this hand, and are you still in it?

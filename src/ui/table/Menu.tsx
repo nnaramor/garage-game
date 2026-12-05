@@ -9,6 +9,7 @@ export function Menu({ speed, fourColor, onSpeed, onFourColor, onClose, onHome, 
   const banterOn = useApp((st) => st.settings.banter);
   const instant = useApp((st) => st.settings.instantFeedback);
   const haptics = useApp((st) => st.settings.haptics);
+  const peekMode = useApp((st) => st.settings.peekMode);
   const setSettings = useApp((st) => st.setSettings);
   return (
     <div className="fade-in fixed inset-0 z-30 flex items-end bg-black/60" onClick={onClose}>
@@ -43,6 +44,13 @@ export function Menu({ speed, fourColor, onSpeed, onFourColor, onClose, onHome, 
             <span className="block text-xs text-muted">On iPhone (iOS 18 or later) the mistake buzz works; the turn buzz may not.</span>
           </span>
           <input type="checkbox" checked={haptics} onChange={(e) => void setSettings({ haptics: e.target.checked })} />
+        </label>
+        <label className="flex min-h-12 items-center justify-between gap-3 rounded-xl border border-line bg-raised px-3 py-2">
+          <span>
+            <span className="block">Peek mode: hold your cards to look</span>
+            <span className="block text-xs text-muted">Like a real table: look, then remember. Players who are paying attention can see you look again after the flop, and some read something into it.</span>
+          </span>
+          <input type="checkbox" checked={peekMode} onChange={(e) => void setSettings({ peekMode: e.target.checked })} />
         </label>
         <label className="flex min-h-12 items-center justify-between rounded-xl border border-line bg-raised px-3">
           <span>Deal the next hand automatically</span>

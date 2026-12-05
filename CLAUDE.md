@@ -44,7 +44,7 @@ matching version.
 - `src/equity/` ranges and range notation, exact + Monte Carlo equity (Web Worker), outs, pot odds.
 - `src/bots/` the bot brain: preflop ranges from sliders and position, postflop hand buckets,
   `policy.ts` returns action *probabilities* (so `inverse.ts` can replay a hand and infer a villain's
-  range), states/moods, quirks, adaptation to the hero, table style (home game vs. card room).
+  range), states/moods, quirks, adaptation to the hero, table style (home game vs. card room), peek tells (`peek.ts`).
 - `src/profiles/` profile types, placeholder players, neighbors, editing + history, real-hand log.
 - `src/game/controller.ts` runs a session: seating, bot turns, states, reads, hand records.
 - `src/training/` checkpoints (questions, grading, skill levels, tolerances), session assessment,

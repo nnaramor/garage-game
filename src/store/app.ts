@@ -32,6 +32,8 @@ export interface Settings {
   instantFeedback: boolean;
   /** A short buzz when it's your turn and when you make a mistake. */
   haptics: boolean;
+  /** Your cards stay face down: hold them to look, and the table can see you do it. */
+  peekMode: boolean;
   /** Your own read of your game, filled in once, to compare with what the app measures. */
   heroSelf: Record<string, number> | null;
 }
@@ -48,6 +50,7 @@ export const DEFAULT_SETTINGS: Settings = {
   banter: true,
   instantFeedback: true,
   haptics: true,
+  peekMode: false,
   heroSelf: null,
 };
 

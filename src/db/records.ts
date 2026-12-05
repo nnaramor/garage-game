@@ -57,6 +57,12 @@ export interface HandRecord {
   chips?: boolean;
   /** Instant-feedback verdicts on your actions, with the alternatives judged (for the bad-spots drill). */
   feedback?: import('../coach/instant').StoredFeedback[];
+  /** Played in peek mode (you looked at your cards at least once). */
+  peekMode?: boolean;
+  /** Peek mode: each time you looked at your cards after the flop, and who saw it. */
+  peeks?: import('../bots/peek').PeekEvent[];
+  /** Bots that had you down as a draw-chaser during this hand (so its ranges can be read back exactly). */
+  drawReads?: string[];
 }
 
 export const ENGINE_VERSION = 1;

@@ -4,6 +4,7 @@ import { CLASS_COMBOS, classLabel, type Range } from '../equity/combos';
 import { normalizeRange, type CheckpointTruth, type Grade, type RangeAnswer } from '../training/checkpoint';
 import { SKILL_NAMES, type Skill, type SkillStat } from '../training/skills';
 import { Btn, CardFace } from './bits';
+import { PeekCards } from './table/PeekCards';
 import { pro } from '../profiles/pronouns';
 
 export interface Asked {
@@ -43,7 +44,7 @@ export function Stepper({ value, set, min, max, unit = '', step = 1 }: { value: 
 }
 
 /** One question at a time, timed. */
-export function AskSheet({ t, skills, stats, onDone }: { t: CheckpointTruth; skills: Skill[]; stats: Record<Skill, SkillStat>; onDone: (a: Asked[]) => void }) {
+export function AskSheet({ t, skills, stats, onDone, onPeek }: { t: CheckpointTruth; skills: Skill[]; stats: Record<Skill, SkillStat>; onDone: (a: Asked[]) => void; onPeek?: () => void }) {
   const [k, setK] = useState(0);
   const [answers, setAnswers] = useState<Asked[]>([]);
   const started = useRef(performance.now());
@@ -83,7 +84,9 @@ export function AskSheet({ t, skills, stats, onDone }: { t: CheckpointTruth; ski
         </span>
       </div>
       <div className="flex items-center gap-2 text-[13px] text-muted">
-        <span className="flex gap-1">{t.heroCards.map((c) => <CardFace key={c} c={c} size="sm" />)}</span>
+        {onPeek
+          ? <PeekCards cards={t.heroCards} size="sm" onPeek={onPeek} />
+          : <span className="flex gap-1">{t.heroCards.map((c) => <CardFace key={c} c={c} size="sm" />)}</span>}
         <span>on</span>
         <span className="flex gap-1">{t.board.map((c) => <CardFace key={c} c={c} size="sm" />)}</span>
       </div>

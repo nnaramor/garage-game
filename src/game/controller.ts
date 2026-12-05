@@ -12,6 +12,7 @@ import { emptyTendencies, updateReads, type HeroTendencies, type Reads } from '.
 import { drawOuts } from '../equity/outs';
 import { evaluate, categoryOf, Cat } from '../engine/evaluator';
 import type { Bucket, Profile } from '../profiles/types';
+import { scareOf, hadIt, noticeChance, peekPrior, readFromBelief, learnsPeeks, learnPeek, peekReadAt, type PeekEvent } from '../bots/peek';
 import { ENGINE_VERSION, type HandRecord, type InfoMode, type SessionRecord } from '../db/records';
 
 export const HERO = 'hero';
@@ -84,6 +85,10 @@ export class GameController {
   readonly reads = new Map<string, Reads>();
   /** Bots that formed a new read on you in the last hand. */
   newReads: string[] = [];
+  /** Peek mode: your looks at your cards this hand (after the flop) and who caught them. */
+  peeks: PeekEvent[] = [];
+  /** Did you look at your cards at all this hand (peek mode)? */
+  private peekedThisHand = false;
   /** Hands dealt and hands played voluntarily, per player, this session. */
   readonly seen = new Map<string, { dealt: number; played: number; raised: number }>();
 
@@ -166,6 +171,8 @@ export class GameController {
     this.voluntary.clear();
     this.handStartedAt = new Date().toISOString();
     this.stateAtDeal = {};
+    this.peeks = [];
+    this.peekedThisHand = false;
     for (const p of h.players) {
       if (p.playerId === HERO) continue;
       const prof = this.profiles.get(p.playerId)!;
@@ -204,10 +211,72 @@ export class GameController {
     return action;
   }
 
-  /** Extra spot information for a bot's decision: its reads on you. */
+  /** Extra spot information for a bot's decision: its reads on you, and whether it caught you peeking. */
   spotExtras(idx: number) {
+    return this.spotExtrasAt(idx, this.hand!.events.length);
+  }
+
+  /** The same, as it stood before the action at `eventIndex` (for reading a range back through the hand). */
+  spotExtrasAt(idx: number, eventIndex: number) {
     const id = this.hand!.players[idx].playerId;
-    return { reads: this.reads.get(id), heroIdx: this.heroIdx, tournament: !!this.session.rules.tournament };
+    return { reads: this.reads.get(id), heroIdx: this.heroIdx, tournament: !!this.session.rules.tournament, peek: peekReadAt(this.peeks, id, eventIndex) };
+  }
+
+  /**
+   * You looked at your cards. Before the flop that's just looking; after it, each bot may catch it (by attention;
+   * not while dozing or on the phone) and, after a scary card, read something into it. Rolled from its own seed so
+   * the bots' decisions stay the same whether or not you peek.
+   */
+  heroPeek(): PeekEvent | null {
+    const h = this.hand;
+    const hi = this.heroIdx;
+    if (!h || h.done || hi < 0 || h.players[hi].folded) return null;
+    this.peekedThisHand = true;
+    if (h.street === 'preflop') return null;
+    const rng = makeRng(deriveSeed(this.session.botSeed(), `peek${this.peeks.length}`));
+    const scare = scareOf(h.board);
+    const seen: PeekEvent['seen'] = [];
+    for (const p of h.players) {
+      if (p.playerId === HERO) continue;
+      const prof = this.profiles.get(p.playerId)!;
+      const rt = this.runtimes.get(p.playerId)!;
+      const roll = rng.next();
+      if (this.tellOf(p.playerId) || roll >= noticeChance(effectiveSliders(rt, prof).attention)) continue;
+      const reads = this.reads.get(p.playerId)!;
+      const belief = reads.peekBelief ?? peekPrior(effectiveSliders(rt, prof).skill);
+      seen.push({ id: p.playerId, read: scare ? readFromBelief(belief) : null });
+    }
+    const ev: PeekEvent = { street: h.street, at: h.events.length, boardLen: h.board.length, scare, seen };
+    this.peeks.push(ev);
+    return ev;
+  }
+
+  /** Did this bot catch you peeking this hand? */
+  sawPeek(id: string): boolean {
+    return this.peeks.some((p) => p.seen.some((s) => s.id === id));
+  }
+
+  /** After a showdown, bots that caught a scary-card peek see what you had and (if sharp enough) update, once a hand. */
+  private learnFromPeeks() {
+    const h = this.hand!;
+    const hi = this.heroIdx;
+    // Only a bot that sees your cards learns: you showed them at the end.
+    if (hi < 0 || !h.events.some((e) => e.kind === 'show' && e.player === hi)) return;
+    const hole = h.players[hi].hole;
+    // Each bot learns from the last scary-card look it caught.
+    const lesson = new Map<string, boolean>();
+    for (const pk of this.peeks) {
+      if (!pk.scare) continue;
+      const had = hadIt(hole, h.board.slice(0, pk.boardLen), pk.scare);
+      for (const s of pk.seen) lesson.set(s.id, had);
+    }
+    for (const [id, had] of lesson) {
+      const prof = this.profiles.get(id), rt = this.runtimes.get(id), reads = this.reads.get(id);
+      if (!prof || !rt || !reads) continue;
+      const v = effectiveSliders(rt, prof);
+      const before = reads.peekBelief ?? peekPrior(v.skill);
+      reads.peekBelief = learnsPeeks(v.skill, v.attention) ? learnPeek(before, had) : before;
+    }
   }
 
   /** Did you just face a bet with a straight or flush draw? Used for the table's read on you. */
@@ -284,6 +353,8 @@ export class GameController {
       if (h.events.some((e) => e.kind === 'action' && e.street === 'preflop' && e.action.type === 'raise' && h.players[e.player].playerId === p.playerId)) st.raised++;
       this.seen.set(p.playerId, st);
     }
+    const drawReads = [...this.reads].filter(([, r]) => r.drawChaser).map(([id]) => id);
+    this.learnFromPeeks();
     this.newReads = [];
     for (const [id, reads] of this.reads) {
       if (updateReads(reads, this.profiles.get(id)!, this.runtimes.get(id)!, this.tendencies)) this.newReads.push(id);
@@ -312,6 +383,9 @@ export class GameController {
       bb: h.cfg.bb,
       ...(this.session.rules.tournament ? { tournament: true } : {}),
       ...(this.session.rules.chipsOnly ? { chips: true } : {}),
+      ...(this.peekedThisHand ? { peekMode: true } : {}),
+      ...(this.peeks.length ? { peeks: this.peeks.map((p) => ({ ...p, seen: p.seen.map((x) => ({ ...x })) })) } : {}),
+      ...(drawReads.length ? { drawReads } : {}),
     };
     const rep = this.session.finishHand();
     for (const id of rep.rebuys) this.record.rebuys[id] = (this.record.rebuys[id] ?? 0) + 1;
