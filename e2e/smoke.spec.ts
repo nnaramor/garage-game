@@ -174,3 +174,32 @@ test('"haven\'t looked": say it once a hand from quick chat, and the table answe
   await expect(page.getByRole('button', { name: "Haven't looked" })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test('straddle: when you sit after the big blind you can straddle the next hand, and it\'s off again after', async ({ page }) => {
+  const errors = watchErrors(page);
+  await importPack(page);
+  await startSession(page, ['Caller', 'Sharp', 'Moody']);
+  const toggle = page.getByTestId('straddle-toggle');
+  const single = page.getByText(/^Straddle next hand/);
+  const clear = async () => { for (let k = 0; k < 10 && (await page.getByRole('dialog').count()); k++) await play(page, 1); };
+  for (let i = 0; i < 400; i++) {
+    await clear();
+    if (await single.count()) break;
+    await play(page, 1);
+  }
+  await expect(toggle).toBeVisible();
+  await expect(page.getByText(/A straddle is an optional blind bet/)).toBeVisible();
+  await toggle.check();
+  await page.screenshot({ path: 'test-results/straddle-toggle.png' });
+  await page.getByRole('button', { name: 'Next hand' }).click();
+  await expect(page.getByText('You straddle $4')).toBeVisible();
+  // Next time it's offered it starts off again, and the explanation isn't repeated.
+  for (let i = 0; i < 400; i++) {
+    await clear();
+    if (await toggle.count()) break;
+    await play(page, 1);
+  }
+  await expect(toggle).not.toBeChecked();
+  await expect(page.getByText(/A straddle is an optional blind bet|The player before you can straddle/)).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

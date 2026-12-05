@@ -56,7 +56,7 @@ function judgePreflop(game: GameController, h: Hand, a: Action): Feedback | null
   const top = percentiles(10)[cls];
   const hand = classLabel(cls);
   const where = `${hand} is about the top ${pct(Math.max(0.01, top))} of hands`;
-  const bb = h.cfg.bb;
+  const bb = h.bigPost; // a straddle plays as the big blind
   const raised = h.currentBet > bb;
   const L = h.legal();
   const F = (label: string, detail: string, tone: FeedbackTone): Feedback => ({ street: 'preflop', label, detail, tone });
@@ -187,7 +187,7 @@ export function candidateActions(h: Hand): Action[] {
   const L = h.legal();
   const out: Action[] = L.canCheck ? [{ type: 'check' }] : [{ type: 'fold' }, { type: 'call' }];
   if (L.canRaise) {
-    const bb = h.cfg.bb;
+    const bb = h.bigPost;
     const to = h.currentBet === 0 ? Math.round((h.pot * 2) / 3) : h.street === 'preflop' && h.currentBet === bb ? 4 * bb : 3 * h.currentBet;
     out.push({ type: 'raise', to: Math.max(L.minRaiseTo, Math.min(L.maxRaiseTo, to)) });
   }

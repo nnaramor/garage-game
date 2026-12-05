@@ -96,7 +96,10 @@ export function ActionPanel({ game, hand, heroTurn, ff, setFf, onNext, bump, bef
         ) : heroOut ? (
           <Btn kind="primary" className="h-14 shrink-0" onClick={onPlayOut}>You finished {nth(place)}. Play out the rest</Btn>
         ) : (
-          <Btn kind="primary" className="h-14 shrink-0" onClick={onNext}>Next hand</Btn>
+          <>
+            <StraddleToggle game={game} bump={bump} />
+            <Btn kind="primary" className="h-14 shrink-0" onClick={onNext}>Next hand</Btn>
+          </>
         )}
       </>
     );
@@ -175,5 +178,39 @@ export function ActionPanel({ game, hand, heroTurn, ff, setFf, onNext, bump, bef
     <section className="relative flex h-[calc(268px+max(16px,env(safe-area-inset-bottom)))] shrink-0 flex-col gap-3 [@media(max-height:700px)]:h-[calc(232px+max(12px,env(safe-area-inset-bottom)))] [@media(max-height:700px)]:gap-2 [@media(max-height:700px)]:pt-3 border-t border-line-soft bg-panel px-4 pb-[max(16px,env(safe-area-inset-bottom))] pt-3">
       {body}
     </section>
+  );
+}
+
+/**
+ * Between hands, if you'll sit right after the big blind (or one seat further): straddle next hand, or not.
+ * Optional, and only for the one hand; it's off again after the deal.
+ */
+function StraddleToggle({ game, bump }: { game: GameController; bump: () => void }) {
+  const seen = useApp((st) => st.settings.straddleExplained);
+  const setSettings = useApp((st) => st.setSettings);
+  const seat = game.straddleSeatNext();
+  if (!seat) return null;
+  const bb = game.session.blinds[1];
+  const on = game.heroStraddleNext;
+  const toggle = () => {
+    game.heroStraddleNext = !on;
+    if (!seen) void setSettings({ straddleExplained: true });
+    bump();
+  };
+  const label = seat === 'straddle' ? `Straddle next hand (${amt(2 * bb)})` : `Double straddle next hand, if they straddle (${amt(4 * bb)})`;
+  return (
+    <div className="flex shrink-0 flex-col gap-1">
+      <label className="flex min-h-11 items-center gap-3 rounded-xl border border-line-strong bg-raised px-3 text-sm">
+        <input type="checkbox" data-testid="straddle-toggle" checked={on} onChange={toggle} className="h-5 w-5 accent-gold" />
+        <span>{label}</span>
+      </label>
+      {!seen && (
+        <p className="text-xs text-muted">
+          {seat === 'straddle'
+            ? 'A straddle is an optional blind bet of twice the big blind, posted before the cards come by the player after the big blind. It makes the pot bigger, and you act last before the flop.'
+            : `The player before you can straddle (post twice the big blind before the cards come). If they do, you may double it to ${amt(4 * bb)} and act last before the flop instead.`}
+        </p>
+      )}
+    </div>
   );
 }

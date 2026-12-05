@@ -36,6 +36,8 @@ export interface Settings {
   peekMode: boolean;
   /** You've set peek mode yourself (until then it's switched on for you, as the default changed to on). */
   peekModeChosen?: boolean;
+  /** The straddle toggle has explained what a straddle is once. */
+  straddleExplained?: boolean;
   /** Your own read of your game, filled in once, to compare with what the app measures. */
   heroSelf: Record<string, number> | null;
 }

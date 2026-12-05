@@ -17,6 +17,7 @@ export function lastActionLabel(h: Hand, idx: number): string | null {
     if (e.action.type === 'raise') betMade = true;
   }
   if (h.players[idx].folded) return 'Fold';
+  if (!label && h.street === 'preflop' && h.events.some((e) => e.kind === 'post' && e.blind === 'straddle' && e.player === idx)) return 'Straddle';
   return label;
 }
 
@@ -51,6 +52,11 @@ export function recentActions(h: Hand, nameOf: (i: number) => string, n = 3, ext
     if (e.kind === 'street') {
       betMade = false;
       out.push(`The ${e.street} comes`);
+      continue;
+    }
+    if (e.kind === 'post' && e.blind === 'straddle') {
+      const who = nameOf(e.player);
+      out.push(`${who} ${e.amount > 2 * h.cfg.bb ? 'double ' : ''}straddle${who === 'You' ? '' : 's'} ${amt(e.amount)}`);
       continue;
     }
     if (e.kind !== 'action') continue;

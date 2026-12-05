@@ -57,7 +57,8 @@ export function frames(rec: HandRecord, nameOf: (playerIdx: number) => string): 
     for (const e of rec.events) if (e.kind === 'post' && e.blind === b) return e.amount;
     return b === 'sb' ? 1 : 2;
   };
-  const out: Frame[] = [snap(-1, `Blinds are in. ${nameOf(h.sbIdx)} posts $${blind('sb')}, ${nameOf(h.bbIdx)} posts $${blind('bb')}.`)];
+  const straddled = rec.events.flatMap((e) => (e.kind === 'post' && e.blind === 'straddle' ? [` ${nameOf(e.player)} straddles $${e.amount}.`] : []));
+  const out: Frame[] = [snap(-1, `Blinds are in. ${nameOf(h.sbIdx)} posts $${blind('sb')}, ${nameOf(h.bbIdx)} posts $${blind('bb')}.${straddled.join('')}`)];
   let betMade = true;
   for (const e of rec.events) {
     if (e.kind === 'street') { betMade = false; continue; }

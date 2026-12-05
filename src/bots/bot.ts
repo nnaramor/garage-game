@@ -27,7 +27,7 @@ export interface BotDecision {
 export function decide(hand: Hand, idx: number, labels: string[], p: Profile, rt: BotRuntime, hs: BotHandState, rng: Rng, style?: TableStyle, extras?: Partial<Spot>): BotDecision {
   const legal = hand.legal();
   const v = effectiveSliders(rt, p);
-  const dist = policy(p, v, { hand, idx, legal, labels, bb: hand.cfg.bb, style, ...extras }, hand.players[idx].hole, hs.swagger);
+  const dist = policy(p, v, { hand, idx, legal, labels, bb: hand.bigPost, style, ...extras }, hand.players[idx].hole, hs.swagger);
   const r = rng.next();
   let action: Action;
   if (r < dist.fold) action = { type: 'fold' };

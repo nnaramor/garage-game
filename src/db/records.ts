@@ -61,6 +61,8 @@ export interface HandRecord {
   peekMode?: boolean;
   /** Peek mode: each time you looked at your cards after the flop, and who saw it. */
   peeks?: import('../bots/peek').PeekEvent[];
+  /** Straddles posted (0–2). Missing on older records, which had none. */
+  straddles?: number;
   /** You said you hadn't looked, and how each player took it. */
   noLook?: import('../bots/peek').NoLookClaim;
   /** Bots that played this hand blind. */

@@ -423,6 +423,15 @@ export function policy(p: Profile, v: SliderValues, spot: Spot, hole: Card[], sw
 }
 
 /** Chance a bot plays a hand blind, without looking: only show-offs (swagger 6+); swagger 10 → 1 hand in 17. */
+/**
+ * Chance a bot straddles (level 1: twice the big blind, from the seat after it) or double straddles (level 2,
+ * only after a straddle). Gamblers and show-offs do it; a solid, quiet player almost never does.
+ */
+export function straddleChance(v: { loose: number; aggro: number; swagger: number }, level: 1 | 2): number {
+  const p = 0.05 + 0.03 * (v.aggro - 5) + 0.03 * (v.swagger - 5) + 0.02 * (v.loose - 5);
+  return Math.max(0, Math.min(0.45, p)) * (level === 2 ? 0.6 : 1);
+}
+
 export const blindChance = (swagger: number) => Math.max(0, swagger - 5) * 0.012;
 
 /** Chance this bot plays 7-2 "for the bounty" when dealt it: swagger 10 → 40%. */

@@ -31,6 +31,13 @@ export interface HandConfig {
   claimSevenDeuce?: (playerId: string) => boolean;
   /** Bounty paid by each other player dealt in. Default $1. */
   sevenDeuceBounty?: number;
+  /**
+   * Straddles (optional blind raises before the cards). The player after the big blind may post twice the big
+   * blind; only if they do, the next player may post twice that (a double straddle). Ask with `straddle`, called in
+   * seat order before any action; or replay a recorded hand with `straddles` (how many there were).
+   */
+  straddle?: (playerId: string, level: 1 | 2) => boolean;
+  straddles?: number;
 }
 
 export interface PlayerState {
@@ -52,7 +59,7 @@ export interface PlayerState {
 }
 
 export type HandEvent =
-  | { kind: 'post'; player: number; blind: 'sb' | 'bb'; amount: number }
+  | { kind: 'post'; player: number; blind: 'sb' | 'bb' | 'straddle'; amount: number }
   | { kind: 'action'; player: number; street: Street; action: Action; amount: number; allIn: boolean }
   | { kind: 'street'; street: Street; cards: Card[] }
   | { kind: 'uncalled'; player: number; amount: number }
@@ -98,6 +105,10 @@ export interface Legal {
 
 export class Hand {
   readonly cfg: HandConfig;
+  /** The biggest forced bet before the flop: the big blind, or the straddle (it plays as the big blind). */
+  readonly bigPost: number;
+  /** Straddles posted this hand (0, 1 or 2). */
+  readonly straddles: number;
   readonly players: PlayerState[];
   readonly events: HandEvent[] = [];
   readonly sbIdx: number;
@@ -162,9 +173,27 @@ export class Hand {
 
     this.post(this.sbIdx, cfg.sb, 'sb');
     this.post(this.bbIdx, cfg.bb, 'bb');
-    // The amount to call is the full big blind even if the big blind is short.
-    this.currentBet = cfg.bb;
-    const first = np === 2 ? this.sbIdx : (this.bbIdx + 1) % np;
+    // Straddles: the player after the big blind, then (only if that one did) the next. Never a blind.
+    let straddles = 0;
+    if (np >= 3) {
+      for (const level of [1, 2] as const) {
+        const i = (this.bbIdx + level) % np;
+        if (i === this.sbIdx || i === this.bbIdx) break;
+        const want = cfg.straddles !== undefined ? level <= cfg.straddles : !!cfg.straddle?.(players[i].playerId, level);
+        if (!want) break;
+        this.post(i, cfg.bb * 2 ** level, 'straddle');
+        straddles = level;
+      }
+    }
+    this.straddles = straddles;
+    this.bigPost = cfg.bb * 2 ** straddles;
+    // Replays (range reading, history) get the count, never the question.
+    this.cfg = { ...cfg, straddles, straddle: undefined };
+    // The amount to call is the full big blind (or straddle) even if that player is short.
+    this.currentBet = this.bigPost;
+    this.lastRaiseSize = this.bigPost;
+    // The last straddler acts last before the flop, like the big blind (the "option").
+    const first = np === 2 ? this.sbIdx : (this.bbIdx + 1 + straddles) % np;
     this.toAct = this.nextNeedingAction(first, true);
     if (this.toAct < 0) this.endStreet();
   }
@@ -173,7 +202,7 @@ export class Hand {
     return this.deck[this.deckPos++];
   }
 
-  private post(i: number, amount: number, blind: 'sb' | 'bb') {
+  private post(i: number, amount: number, blind: 'sb' | 'bb' | 'straddle') {
     const p = this.players[i];
     const a = Math.min(amount, p.stack);
     p.stack -= a;

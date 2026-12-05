@@ -66,7 +66,7 @@ export function inferRange(hand: Hand, villain: number, ctx: InferContext): Infe
     if (replay.done || replay.toAct !== e.player) break; // safety: replay diverged
     if (e.player === villain) {
       const legal = replay.legal();
-      const spot: Spot = { hand: replay, idx: villain, legal, labels: ctx.labels, bb: replay.cfg.bb, style: ctx.style, ...ctx.spotExtras, ...ctx.extrasAt?.(k) };
+      const spot: Spot = { hand: replay, idx: villain, legal, labels: ctx.labels, bb: replay.bigPost, style: ctx.style, ...ctx.spotExtras, ...ctx.extrasAt?.(k) };
       const kind = e.action.type === 'fold' ? 'fold' : e.action.type === 'raise' ? 'aggressive' : 'passive';
       const sigma = Math.max(replay.cfg.bb, 0.15 * replay.pot);
       for (let i = 0; i < NUM_COMBOS; i++) {

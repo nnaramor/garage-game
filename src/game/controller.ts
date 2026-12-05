@@ -13,7 +13,7 @@ import { drawOuts } from '../equity/outs';
 import { evaluate, categoryOf, Cat } from '../engine/evaluator';
 import type { Bucket, Profile } from '../profiles/types';
 import { scareOf, hadIt, noticeChance, peekPrior, readFromBelief, learnsPeeks, learnPeek, peekReadAt, memoryOf, relationOf, botPeekChance, noLookCredence, type PeekEvent, type BotPeek, type NoLookClaim } from '../bots/peek';
-import { blindChance } from '../bots/policy';
+import { blindChance, straddleChance } from '../bots/policy';
 import { ENGINE_VERSION, type HandRecord, type InfoMode, type SessionRecord } from '../db/records';
 
 export const HERO = 'hero';
@@ -88,6 +88,8 @@ export class GameController {
   newReads: string[] = [];
   /** Peek mode: your looks at your cards this hand (after the flop) and who caught them. */
   peeks: PeekEvent[] = [];
+  /** You chose to straddle (or double straddle, if the player before you does) next hand. Cleared each deal. */
+  heroStraddleNext = false;
   private _peekMode = false;
   /** Peek mode is on (set by the table screen): your cards are face down and looking is something you do. */
   get peekMode(): boolean { return this._peekMode; }
@@ -175,7 +177,23 @@ export class GameController {
   }
 
   startHand(): Hand {
-    const h = this.session.newHand();
+    // Straddles: cash games only, and each player's own choice. Bots roll from their own seed.
+    let straddle: ((id: string, level: 1 | 2) => boolean) | undefined;
+    if (!this.session.rules.tournament) {
+      const rng = makeRng(deriveSeed(this.session.botSeed(), 'straddle'));
+      const hero = this.heroStraddleNext;
+      straddle = (id, level) => {
+        if (id === HERO) return hero;
+        // Bots don't straddle short.
+        if ((this.session.seatOf(id)?.stack ?? 0) < 10 * this.session.blinds[1] * 2 ** level) return false;
+        const prof = this.profiles.get(id), rt = this.runtimes.get(id);
+        if (!prof || !rt) return false;
+        const v = effectiveSliders(rt, prof);
+        return rng.next() < straddleChance(v, level) * (this.style.id === 'garage' ? 1 : 0.4);
+      };
+    }
+    this.heroStraddleNext = false;
+    const h = this.session.newHand(straddle ? { straddle } : {});
     this.hand = h;
     this.labels = positionLabels(h.players.length);
     this.botRng = makeRng(this.session.botSeed());
@@ -200,6 +218,31 @@ export class GameController {
       this.stateAtDeal[p.playerId] = rt.stateId ?? '';
     }
     return h;
+  }
+
+  /**
+   * Where you sit next hand, if it's a straddle seat: 'straddle' right after the big blind, 'double' the seat after
+   * that (you may double only if the straddle seat does). Null in tournaments, heads-up, or any other seat.
+   * Asked between hands, before the button moves, so it works out where the button goes.
+   */
+  straddleSeatNext(): 'straddle' | 'double' | null {
+    const s = this.session;
+    if (s.rules.tournament) return null;
+    const seats = s.seats;
+    const n = seats.length;
+    // Cash games: anyone broke rebuys, so every seated player is dealt in.
+    const sat = (i: number) => !!seats[i];
+    let btn = s.button;
+    if (this.hand?.done) {
+      for (let k = 1; k <= n; k++) { const i = (s.button + k) % n; if (sat(i)) { btn = i; break; } }
+    }
+    const order: string[] = [];
+    for (let k = 1; k <= n; k++) { const i = (btn + k) % n; if (sat(i)) order.push(seats[i]!.playerId); }
+    if (order.length < 3) return null;
+    const k = order.indexOf(HERO);
+    if (k === 2) return 'straddle';
+    if (k === 3 && order.length >= 4) return 'double';
+    return null;
   }
 
   get heroIdx(): number {
@@ -478,6 +521,7 @@ export class GameController {
       ...(this.blindBots().length ? { blindBots: this.blindBots() } : {}),
       ...(this.peeks.length ? { peeks: this.peeks.map((p) => ({ ...p, seen: p.seen.map((x) => ({ ...x })) })) } : {}),
       ...(drawReads.length ? { drawReads } : {}),
+      ...(h.straddles ? { straddles: h.straddles } : {}),
     };
     const rep = this.session.finishHand();
     for (const id of rep.rebuys) this.record.rebuys[id] = (this.record.rebuys[id] ?? 0) + 1;

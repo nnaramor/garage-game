@@ -8,7 +8,7 @@ export function replayHand(rec: HandRecord, sb = rec.sb ?? 1, bb = rec.bb ?? 2):
   const seats: ({ playerId: string; stack: number } | null)[] = new Array(9).fill(null);
   for (const p of rec.players) seats[p.seat] = { playerId: p.playerId, stack: p.startStack };
   return new Hand({
-    sb, bb, seats, button: rec.button, deckSeed: rec.deckSeed,
+    sb, bb, seats, button: rec.button, deckSeed: rec.deckSeed, straddles: rec.straddles ?? 0,
     preset: { hole: Object.fromEntries(rec.players.map((p) => [p.playerId, p.hole])), board: rec.board },
   });
 }
