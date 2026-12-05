@@ -198,6 +198,30 @@ export const STOCK: Partial<Record<BanterEvent, StockLine[]>> = {
     'nerd|You know that’s a tell, right?', 'nerd|Classic re-check after the scare card.',
     'green|I do that too. I never remember mine.',
   ]),
+  playBlind: parse([
+    "I'm not even looking this hand.", 'Playing these blind. Watch.', "Don't need to look.", 'Blind. Let’s go.', "Cards? Who needs 'em.",
+    "I'm not looking. Somebody stop me.", 'Going in blind.',
+    'loud|BLIND! I am playing this one BLIND!', 'loud|No look! Nobody tell me what I have!',
+    'terse|Not looking.', 'terse|Blind.',
+    'grump|Might as well. Looking hasn’t helped.',
+    'nerd|Technically any two cards have equity.',
+    'green|Is that allowed? I’m doing it.',
+  ]),
+  blindWin: parse([
+    "Didn't even look!", 'Never looked. Never needed to.', 'Blind and still got it.', "Let's see what I had... oh, nice.", 'Eyes closed, chips in.',
+    'loud|DIDN’T EVEN LOOK! Somebody write this down!', 'terse|Didn’t look.', 'grump|Figures. The one time I don’t look.',
+    'nerd|Variance is a beautiful thing.', 'green|Wait, I won? What did I have?',
+  ]),
+  callOutLook: parse([
+    'You looked. I saw you.', "Nice try. You looked at the deal.", 'I watched you look.', "You've looked. Twice.", 'Sure you haven’t.',
+    "Come on, I saw the corners come up.", 'Saw that.', "You're a bad liar.",
+    'loud|LIAR! You totally looked!', 'terse|You looked.', 'grump|Don’t insult me.', 'nerd|Your cards were up a full second.',
+  ]),
+  noLookReact: parse([
+    'Ballsy.', 'Not even looking? Okay.', 'Somebody’s feeling it.', 'That’s just reckless.', 'Respect.', 'You’re crazy.', 'Who does that?',
+    'Unreal.', 'Didn’t even look. Come on.',
+    'loud|Oh, it’s ON now!', 'terse|Hm.', 'grump|Show-off.', 'nerd|Any two cards. Bold.', 'green|Wait, you can do that?',
+  ]),
   chatReply: parse([
     'Ha.', 'Says you.', 'Every week with this.', 'True.', 'Can confirm.', 'Big if true.', 'No comment.', 'Facts.', 'Okay, sure.',
     "Here we go.", 'Don’t get started.', 'Not this again.', 'Same.', 'Agreed.', 'Ha. Good one.', 'You said that last week.',

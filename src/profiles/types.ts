@@ -56,7 +56,7 @@ export type Trigger =
   | { kind: 'wonPot'; minBB: number }
   | { kind: 'badBeat' } // lost at showdown after being a big favourite on the turn
   | { kind: 'foldStreak'; n: number }
-  | { kind: 'heroChat'; chat: 'needle' | 'compliment' | 'groan' | 'brag' };
+  | { kind: 'heroChat'; chat: 'needle' | 'compliment' | 'groan' | 'brag' | 'noLook' };
 
 export interface StateDef {
   id: string;
@@ -110,7 +110,15 @@ export type BanterEvent =
   /** Sitting down: the first hand of the session. */
   | 'entrance'
   /** Caught you looking at your cards again after a scary card (peek mode). */
-  | 'heroPeek';
+  | 'heroPeek'
+  /** Announcing a hand played blind, without looking. */
+  | 'playBlind'
+  /** Won a pot playing blind. */
+  | 'blindWin'
+  /** You said you haven't looked, and they saw you look. */
+  | 'callOutLook'
+  /** Reacting to someone playing (or winning) without looking. */
+  | 'noLookReact';
 
 export interface BanterLine {
   text: string;

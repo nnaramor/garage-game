@@ -18,9 +18,13 @@ export const PILE_ON = [
   'Classic.', 'There it is.', 'You knew that was coming.', 'Nobody asked, and yet.', 'Is there a quiz after this?', 'Can I fold this conversation?',
 ];
 
-export type QuickChat = 'needle' | 'compliment' | 'groan' | 'brag' | 'rules';
+export type QuickChat = 'needle' | 'compliment' | 'groan' | 'brag' | 'rules' | 'noLook';
 
 export const HERO_LINES: Record<Exclude<QuickChat, 'rules'>, string[]> = {
+  noLook: [
+    "Haven't even looked.", "Didn't look. Don't need to.", "I'm playing these blind.", 'Cards? What cards?', 'No peeking required.',
+    "Haven't looked. Not going to.", 'I like my chances. Whatever they are.',
+  ],
   needle: [
     'You sure about that?', 'I can smell the bluff from here.', 'Nice call. Said nobody.', 'That bet looks scared.', 'You bet like you mow: in a hurry.',
     'Is that a bet or a donation?', 'Bold move for someone with that stack.', 'I’ve seen better bets at a church raffle.', 'You always bet that much with nothing?',
@@ -44,6 +48,11 @@ export const HERO_LINES: Record<Exclude<QuickChat, 'rules'>, string[]> = {
     "I'm due for a seven-deuce.", 'The seven-deuce knows where I live.',
   ],
 };
+
+/** After you win a hand you never looked at. */
+export const HERO_BLIND_WIN = [
+  "Didn't even look!", 'Never looked. Read it and weep.', 'Eyes closed, chips in.', 'Let me see what I had... oh.', 'Who needs to look?',
+];
 
 /** Your 7-2 talk right after a bounty: collecting yours, or paying someone else's. */
 export const HERO_BOUNTY = {

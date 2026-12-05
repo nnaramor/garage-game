@@ -1,4 +1,4 @@
-import { peekReadAt } from '../bots/peek';
+import { peekReadAt, noLookAt } from '../bots/peek';
 import type { Card } from '../engine/cards';
 import { computeEquity } from '../equity/equity';
 import { drawOuts } from '../equity/outs';
@@ -68,8 +68,8 @@ export async function reviewDecisions(
             if (!prof) continue;
             const st = prof.states.find((s) => s.id === rec.botStates[pid]);
             ranges.push(inferRange(h, i, { profile: prof, sliders: readSliders(prof, st?.mods ?? {}), style, labels, dead: [...hero, ...board],
-              spotExtras: { tournament: !!rec.tournament, heroIdx: rec.heroIdx, reads: { drawChaser: !!rec.drawReads?.includes(pid) } },
-              extrasAt: (k) => ({ peek: peekReadAt(rec.peeks, pid, k) }) }).weights);
+              spotExtras: { tournament: !!rec.tournament, heroIdx: rec.heroIdx, reads: { drawChaser: !!rec.drawReads?.includes(pid) }, blind: rec.blindBots?.includes(pid) || undefined },
+              extrasAt: (k) => ({ peek: peekReadAt(rec.peeks, pid, k), noLook: noLookAt(rec.noLook, pid, k) }) }).weights);
           }
           if (ranges.length) {
             const eq = computeEquity({ players: [{ kind: 'hand', cards: hero }, ...ranges.map((w) => ({ kind: 'range' as const, weights: w }))], board, iterations: 2500, seed: 5 });

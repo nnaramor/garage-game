@@ -5,7 +5,7 @@ import { onHeroChat } from '../bots/runtime';
 import { makeRng } from '../engine/rng';
 import { HERO, type GameController } from '../game/controller';
 import type { BanterEvent, BanterLine, Bucket, Profile } from '../profiles/types';
-import { HERO_BOUNTY, HERO_LINES, LEAK, MISUSES, PILE_ON, type Misuse, type QuickChat } from './lines';
+import { HERO_BLIND_WIN, HERO_BOUNTY, HERO_LINES, LEAK, MISUSES, PILE_ON, type Misuse, type QuickChat } from './lines';
 import { BOARD, MEMORY, STOCK, type MemoryKind, type Tone } from './stock';
 import { GUEST_REACTIONS } from '../bankroll/guest';
 
@@ -264,8 +264,18 @@ export class BanterEngine {
       const g = this.pickFrom(others);
       if (g !== null) out.push(...this.say(name(g), this.line(game.profiles.get(name(g))!, 'otherSevenDeuce', this.stateOf(game, name(g)))));
     }
+    // Won without looking: that gets said before anything else.
+    const blind = new Set(game.blindBots());
+    for (const [i, n] of r.net.entries()) {
+      if (n > 0 && blind.has(name(i))) out.push(...this.say(name(i), this.line(game.profiles.get(name(i))!, 'blindWin', this.stateOf(game, name(i)))));
+    }
+    const hi = game.heroIdx;
+    if (hi >= 0 && r.net[hi] > 0 && game.heroNeverLooked && this.rand() < 0.6) {
+      const o = this.pickFrom(h.players.map((p) => p.playerId).filter((id) => id !== HERO));
+      if (o) out.push(...this.say(o, this.line(game.profiles.get(o)!, 'noLookReact', this.stateOf(game, o))));
+    }
     // What the table remembers from earlier tonight comes first: it beats a generic line.
-    if (!r.bounties.length) out.push(...this.remember(game, h));
+    if (!r.bounties.length && !out.length) out.push(...this.remember(game, h));
     if (!r.bounties.length) {
       // The biggest winner might crow; a big loser might grumble.
       const net = r.net.map((n, i) => ({ n, i })).filter((x) => name(x.i) !== HERO);
@@ -301,6 +311,12 @@ export class BanterEngine {
   /** At the start of a hand: players whose mood changed say so (a yawn, a tilt); otherwise maybe some table chatter. */
   onNewHand(game: GameController): Said[] {
     const out: Said[] = [];
+    // Anyone playing blind says so: the table should know (and so should you).
+    for (const id of game.blindBots()) {
+      const p = game.profiles.get(id);
+      if (p) out.push(...this.say(id, this.line(p, 'playBlind', this.stateOf(game, id))));
+    }
+    if (out.length) return this.mark(game, out);
     // The first hand of the night: the special guest always makes an entrance (and somebody reacts);
     // anyone else with entrance lines might say hello.
     if (game.session.handNo === 0) {
@@ -347,7 +363,24 @@ export class BanterEngine {
     // Moods can change when you talk (e.g. a needle tilting someone).
     for (const id of bots) onHeroChat(game.runtimes.get(id)!, game.profiles.get(id)!, chat, makeRng(Math.floor(this.rand() * 1e9)));
 
-    if (chat === 'rules') {
+    if (chat === 'noLook') {
+      const claim = game.noLookClaim;
+      if (h?.done) {
+        // After a hand you won without looking: the brag.
+        heroText = this.fresh(HERO_BLIND_WIN);
+        const o = this.pickFrom(bots);
+        if (o) replies.push(...this.say(o, this.line(game.profiles.get(o)!, 'noLookReact', this.stateOf(game, o))));
+      } else {
+        heroText = this.fresh(HERO_LINES.noLook);
+        // Whoever saw you look says so (one or two of them); otherwise someone may react.
+        const caught = (claim?.verdicts ?? []).filter((v) => v.caught).map((v) => v.id).sort(() => this.rand() - 0.5);
+        for (const id of caught.slice(0, 2)) replies.push(...this.say(id, this.line(game.profiles.get(id)!, 'callOutLook', this.stateOf(game, id))));
+        if (!caught.length && this.rand() < 0.6) {
+          const o = this.pickFrom(bots);
+          if (o) replies.push(...this.say(o, this.line(game.profiles.get(o)!, 'noLookReact', this.stateOf(game, o))));
+        }
+      }
+    } else if (chat === 'rules') {
       const m = this.pickMisuse(game);
       heroText = m.say;
       const sticklers = bots.filter((id) => (game.profiles.get(id)!.banter.correctTerm ?? []).length > 0);

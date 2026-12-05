@@ -27,6 +27,10 @@ const EVENTS: [BanterEvent, string][] = [
   ['correctTerm', 'Corrects your rules talk'],
   ['idle', 'Idle chatter'],
   ['heroPeek', 'Catches you re-checking your cards'],
+  ['playBlind', 'Plays a hand without looking'],
+  ['blindWin', 'Wins without looking'],
+  ['callOutLook', 'Catches your "haven\'t looked" lie'],
+  ['noLookReact', 'Reacts to someone not looking'],
 ];
 
 export function BanterEditor({ banter, states, set, P }: { banter: Profile['banter']; states: StateDef[]; set: (b: Profile['banter']) => void; P: Pronouns }) {

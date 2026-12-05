@@ -24,6 +24,7 @@ export function Seat({ game, hand, idx, seatId, stack, xy, slot, shown, equity, 
   const acting = !!p && !hand.done && hand.toAct === idx;
   const profile = game.profiles.get(seatId);
   const tell = game.tellOf(seatId);
+  const blind = !hand.done && !!p && !p.folded && game.blindBots().includes(seatId);
   const action = p && idx !== undefined ? lastActionLabel(hand, idx) : null;
   const open = game.mode === 'open';
   const faceUp = !isHero && p && !p.folded && (shown || open) ? (shown ?? p.hole) : null;
@@ -56,6 +57,11 @@ export function Seat({ game, hand, idx, seatId, stack, xy, slot, shown, equity, 
               {game.sawPeek(seatId) && (
                 <span className="pop-in absolute -left-2 -top-2 flex h-[18px] w-[18px] items-center justify-center rounded-full border border-gold-line bg-surface text-gold" aria-label="saw you peek" title="Saw you peek">
                   <svg width="12" height="8" viewBox="0 0 12 8" aria-hidden="true"><path d="M1 4c1.4-2 3-3 5-3s3.6 1 5 3c-1.4 2-3 3-5 3S2.4 6 1 4z" fill="none" stroke="currentColor" strokeWidth="1.2" /><circle cx="6" cy="4" r="1.4" fill="currentColor" /></svg>
+                </span>
+              )}
+              {blind && (
+                <span className="absolute -top-3 left-1/2 z-[1] -translate-x-1/2" aria-label="playing blind">
+                  <span className="block rounded-full bg-paper px-1.5 font-display text-[10px] font-bold leading-[14px] text-card-ink shadow-[0_2px_6px_rgba(0,0,0,.4)]">blind</span>
                 </span>
               )}
               {game.botPeekedNow(seatId) && (

@@ -12,7 +12,8 @@ import { emptyTendencies, updateReads, type HeroTendencies, type Reads } from '.
 import { drawOuts } from '../equity/outs';
 import { evaluate, categoryOf, Cat } from '../engine/evaluator';
 import type { Bucket, Profile } from '../profiles/types';
-import { scareOf, hadIt, noticeChance, peekPrior, readFromBelief, learnsPeeks, learnPeek, peekReadAt, memoryOf, relationOf, botPeekChance, type PeekEvent, type BotPeek } from '../bots/peek';
+import { scareOf, hadIt, noticeChance, peekPrior, readFromBelief, learnsPeeks, learnPeek, peekReadAt, memoryOf, relationOf, botPeekChance, noLookCredence, type PeekEvent, type BotPeek, type NoLookClaim } from '../bots/peek';
+import { blindChance } from '../bots/policy';
 import { ENGINE_VERSION, type HandRecord, type InfoMode, type SessionRecord } from '../db/records';
 
 export const HERO = 'hero';
@@ -87,6 +88,15 @@ export class GameController {
   newReads: string[] = [];
   /** Peek mode: your looks at your cards this hand (after the flop) and who caught them. */
   peeks: PeekEvent[] = [];
+  private _peekMode = false;
+  /** Peek mode is on (set by the table screen): your cards are face down and looking is something you do. */
+  get peekMode(): boolean { return this._peekMode; }
+  set peekMode(on: boolean) {
+    this._peekMode = on;
+    if (!on) this.peekedThisHand = true; // face-up cards count as looked
+  }
+  /** You said "haven't even looked" this hand, and how each player took it. */
+  noLookClaim: NoLookClaim | null = null;
   /** Bots that looked at their cards again this hand, as each street came. */
   botPeeks: BotPeek[] = [];
   /** Did you look at your cards at all this hand (peek mode)? */
@@ -175,12 +185,18 @@ export class GameController {
     this.stateAtDeal = {};
     this.peeks = [];
     this.botPeeks = [];
+    this.noLookClaim = null;
     this.peekedThisHand = false;
+    // Show-offs sometimes play a hand blind. Its own seed, so nobody else's dice move.
+    const blindRng = makeRng(deriveSeed(this.session.botSeed(), 'blind'));
     for (const p of h.players) {
       if (p.playerId === HERO) continue;
       const prof = this.profiles.get(p.playerId)!;
       const rt = this.runtimes.get(p.playerId)!;
-      this.botStates.set(p.playerId, dealBot(rt, prof, p.hole, this.botRng));
+      const hs = dealBot(rt, prof, p.hole, this.botRng);
+      // Home games only: nobody plays blind at the card room.
+      if (blindRng.next() < blindChance(effectiveSliders(rt, prof).swagger) && this.style.id === 'garage') { hs.blind = true; hs.swagger = false; }
+      this.botStates.set(p.playerId, hs);
       this.stateAtDeal[p.playerId] = rt.stateId ?? '';
     }
     return h;
@@ -224,7 +240,12 @@ export class GameController {
   /** The same, as it stood before the action at `eventIndex` (for reading a range back through the hand). */
   spotExtrasAt(idx: number, eventIndex: number) {
     const id = this.hand!.players[idx].playerId;
-    return { reads: this.reads.get(id), heroIdx: this.heroIdx, tournament: !!this.session.rules.tournament, peek: peekReadAt(this.peeks, id, eventIndex) };
+    const claim = this.noLookClaim && this.noLookClaim.at <= eventIndex ? this.noLookClaim.verdicts.find((x) => x.id === id) : undefined;
+    return {
+      reads: this.reads.get(id), heroIdx: this.heroIdx, tournament: !!this.session.rules.tournament, peek: peekReadAt(this.peeks, id, eventIndex),
+      noLook: claim && !claim.caught ? claim.credence : undefined,
+      blind: this.botStates.get(id)?.blind || undefined,
+    };
   }
 
   /**
@@ -237,7 +258,7 @@ export class GameController {
     const hi = this.heroIdx;
     if (!h || h.done || hi < 0 || h.players[hi].folded) return null;
     this.peekedThisHand = true;
-    if (h.street === 'preflop') return null;
+    // Looks at the deal can be seen too; they mean nothing, but they're what catches a "haven't looked" lie.
     const rng = makeRng(deriveSeed(this.session.botSeed(), `peek${this.peeks.length}`));
     const scare = scareOf(h.board);
     const seen: PeekEvent['seen'] = [];
@@ -266,7 +287,7 @@ export class GameController {
     const rng = makeRng(deriveSeed(this.session.botSeed(), `botpeek${h.board.length}`));
     for (const p of h.players) {
       const roll = rng.next();
-      if (p.playerId === HERO || p.folded || p.allIn) continue;
+      if (p.playerId === HERO || p.folded || p.allIn || this.botStates.get(p.playerId)?.blind) continue;
       const prof = this.profiles.get(p.playerId)!;
       const rt = this.runtimes.get(p.playerId)!;
       if (this.tellOf(p.playerId) === 'dozing') continue;
@@ -281,9 +302,45 @@ export class GameController {
     return !!h && !h.done && this.botPeeks.some((b) => b.playerId === id && b.boardLen === h.board.length);
   }
 
-  /** Did this bot catch you peeking this hand? */
+  /**
+   * Did this bot catch you peeking this hand (shown as an eye on its seat)? After the flop, any look; a look at the
+   * deal only matters (and only shows) once you've said you haven't looked.
+   */
   sawPeek(id: string): boolean {
-    return this.peeks.some((p) => p.seen.some((s) => s.id === id));
+    return this.peeks.some((p) => (p.street !== 'preflop' || this.noLookClaim) && p.seen.some((s) => s.id === id));
+  }
+
+  /** Have you not looked at your cards at all this hand? (Peek mode only.) */
+  get heroNeverLooked(): boolean {
+    return this.peekMode && !this.peekedThisHand;
+  }
+
+  /** Can you say "haven't even looked" now? Once a hand, while you're in it. True or not is up to you. */
+  canClaimNoLook(): boolean {
+    const h = this.hand;
+    const hi = this.heroIdx;
+    return this.peekMode && !!h && !h.done && hi >= 0 && !h.players[hi].folded && !this.noLookClaim;
+  }
+
+  /**
+   * You say you haven't looked. Anyone who saw you look this hand knows better; the rest believe you as much as
+   * their skill lets them, and believers play you as any two cards from here on.
+   */
+  heroClaimNoLook(): NoLookClaim | null {
+    if (!this.canClaimNoLook()) return null;
+    const h = this.hand!;
+    const verdicts = h.players.filter((p) => p.playerId !== HERO).map((p) => {
+      const caught = this.peeks.some((pk) => pk.seen.some((s) => s.id === p.playerId));
+      const prof = this.profiles.get(p.playerId)!, rt = this.runtimes.get(p.playerId)!;
+      return { id: p.playerId, caught, credence: caught ? 0 : noLookCredence(effectiveSliders(rt, prof).skill) };
+    });
+    this.noLookClaim = { at: h.events.length, honest: !this.peekedThisHand, verdicts };
+    return this.noLookClaim;
+  }
+
+  /** Bots playing this hand blind. */
+  blindBots(): string[] {
+    return [...this.botStates].filter(([, s]) => s.blind).map(([id]) => id);
   }
 
   /** After a showdown, bots that caught a scary-card peek see what you had and (if sharp enough) update, once a hand. */
@@ -415,8 +472,10 @@ export class GameController {
       bb: h.cfg.bb,
       ...(this.session.rules.tournament ? { tournament: true } : {}),
       ...(this.session.rules.chipsOnly ? { chips: true } : {}),
-      ...(this.peekedThisHand ? { peekMode: true } : {}),
+      ...(this._peekMode ? { peekMode: true } : {}),
       ...(this.botPeeks.length ? { botPeeks: this.botPeeks.map((b) => ({ ...b })) } : {}),
+      ...(this.noLookClaim ? { noLook: { ...this.noLookClaim, verdicts: this.noLookClaim.verdicts.map((v) => ({ ...v })) } } : {}),
+      ...(this.blindBots().length ? { blindBots: this.blindBots() } : {}),
       ...(this.peeks.length ? { peeks: this.peeks.map((p) => ({ ...p, seen: p.seen.map((x) => ({ ...x })) })) } : {}),
       ...(drawReads.length ? { drawReads } : {}),
     };

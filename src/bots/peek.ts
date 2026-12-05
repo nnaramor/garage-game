@@ -138,3 +138,25 @@ export function botPeekChance(memory: number, rel: Relation): number {
   const base = 0.85 * Math.pow((10 - memory) / 9, 1.3);
   return rel === 'piece' ? base : rel === 'scaryMiss' ? base * 0.12 : base * 0.06;
 }
+
+// ───────────────────────── "Haven't even looked" ─────────────────────────
+
+/** One bot's take on your claim that you haven't looked: caught you looking, or how much it believes you (0–1). */
+export interface NoLookVerdict { id: string; caught: boolean; credence: number }
+export interface NoLookClaim {
+  /** `hand.events.length` when you said it. */
+  at: number;
+  /** Was it true? */
+  honest: boolean;
+  verdicts: NoLookVerdict[];
+}
+
+/** How much a bot that didn't see you look believes the claim: beginners about 90%, sharp players about 25%. */
+export const noLookCredence = (skill: number) => Math.max(0.25, Math.min(0.9, 0.25 + 0.65 * (10 - skill) / 9));
+
+/** A bot's belief in your claim before the action at `eventIndex` (for reading ranges back from a record). */
+export function noLookAt(claim: NoLookClaim | undefined, id: string, eventIndex: number): number | undefined {
+  if (!claim || claim.at > eventIndex) return undefined;
+  const v = claim.verdicts.find((x) => x.id === id);
+  return v && !v.caught ? v.credence : undefined;
+}

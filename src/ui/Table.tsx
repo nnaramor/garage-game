@@ -25,6 +25,8 @@ export function Table() {
   // Chips at the casino, dollars everywhere else.
   setChipsMode(!!game?.session.rules.chipsOnly);
   const hand = game?.hand ?? null;
+  // The game needs to know: with peek mode off your cards are face up, which counts as having looked.
+  if (game) game.peekMode = settings.peekMode;
   const heroTurn = !!game?.isHeroTurn();
   const cp = useCheckpoint(game, hand, heroTurn, tick);
   // All-in run-outs deal street by street, a little slower than the bots act, for the sweat.
@@ -57,6 +59,12 @@ export function Table() {
     return casino!.alive - mine + handAlive + 1;
   })() : undefined;
 
+  // "Haven't even looked": a claim (true or not) during the hand, or a brag after winning one you never looked at.
+  const noLook = !game || !hand ? null
+    : game.canClaimNoLook() ? 'claim' as const
+    : hand.done && game.heroIdx >= 0 && hand.result!.net[game.heroIdx] > 0 && game.heroNeverLooked ? 'brag' as const
+    : null;
+
   // Peek mode: each look at your cards, which the table may catch.
   const peek = settings.peekMode && game ? () => {
     const ev = game.heroPeek();
@@ -84,7 +92,7 @@ export function Table() {
         )}
         {chatOpen && settings.banter && (
           <div className="absolute inset-x-0 bottom-0 z-20">
-            <ChatRow bounty={bountyContext(game).kind} onChat={(c) => { banter.chat(c); setChatOpen(false); }} />
+            <ChatRow bounty={bountyContext(game).kind} noLook={noLook} onChat={(c) => { banter.chat(c); setChatOpen(false); }} />
           </div>
         )}
       </div>

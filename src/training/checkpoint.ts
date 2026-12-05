@@ -111,7 +111,7 @@ export function buildCheckpoint(game: GameController, handId: string): { truth: 
       profile: prof, sliders: readSliders(prof, st?.mods ?? {}), style: game.style, labels: game.labels,
       dead: [...heroCards, ...board], spotExtras: game.spotExtras(i),
       // A peek this player caught changes how it played from then on.
-      extrasAt: (k) => ({ peek: game.spotExtrasAt(i, k).peek }),
+      extrasAt: (k) => { const x = game.spotExtrasAt(i, k); return { peek: x.peek, noLook: x.noLook }; },
     }));
   }
   const eq = computeEquity({

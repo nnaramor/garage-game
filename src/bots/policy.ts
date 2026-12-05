@@ -35,6 +35,17 @@ export interface Spot {
   tournament?: boolean;
   /** This bot saw you peek at your cards after a scary card, and what it took that to mean. */
   peek?: import('./peek').PeekRead;
+  /** You said you haven't looked at your cards: how much this bot believes it, 0–1 (believers play you as any two cards). */
+  noLook?: number;
+  /** This bot is playing the hand blind: it hasn't looked at its own cards, so its cards don't enter its decisions. */
+  blind?: boolean;
+}
+
+/** How much this bot believes you haven't looked, if you're still in the hand. */
+function noLookCredence(spot: Spot): number {
+  const hi = spot.heroIdx;
+  if (!spot.noLook || hi === undefined || !spot.hand.players[hi] || spot.hand.players[hi].folded) return 0;
+  return spot.noLook;
 }
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -179,8 +190,10 @@ function preflop(v: SliderValues, spot: Spot, hole: Card[], swagger: boolean): D
     if (raiseBB > 4) cont *= Math.pow(4 / raiseBB, 0.3 + skillW); // skilled players respect big raises
     else if (raiseBB <= 3) cont *= style.cheapCallBoost; // a small raise gets called a lot
     if (label === 'BB') cont *= 1.4;
-    cont = Math.min(0.85, cont * widen);
-    const threeBet = cont * (0.1 + 0.04 * v.aggro) * style.threeBet;
+    // You raised and say you haven't looked: a believer treats it as any two cards.
+    const blindRaise = hand.lastAggressor === spot.heroIdx ? noLookCredence(spot) : 0;
+    cont = Math.min(0.85, cont * widen * (1 + 0.8 * blindRaise));
+    const threeBet = cont * (0.1 + 0.04 * v.aggro) * style.threeBet * (1 + blindRaise);
     const raiseTo = clampRaise(hand.currentBet * (skillW > 0.5 ? style.threeBetSize : style.threeBetSize - 0.3 + noise(hole, 2) * 0.8), legal);
     const label2 = `${(cont * 100).toFixed(0)}% calling range`;
     if (q <= threeBet) return { fold: 0, passive: 0.15, aggressive: 0.85, raiseTo, note: '3-bet for value' };
@@ -266,6 +279,7 @@ function postflop(v: SliderValues, spot: Spot, hole: Card[], swagger: boolean): 
   // It saw you peek after a scary card: "has it" plays scared of you, "doesn't have it" pushes at you.
   const peek = spot.peek && spot.heroIdx !== undefined && hand.players[spot.heroIdx] && !hand.players[spot.heroIdx].folded ? spot.peek : undefined;
   const middling = bucket === 'medium' || bucket === 'weakMade';
+  const blindHero = noLookCredence(spot);
 
   if (!facing) {
     let lb = logit(BASE_BET[bucket]) - logit(1 - BASE_BET[bucket]);
@@ -277,6 +291,7 @@ function postflop(v: SliderValues, spot: Spot, hole: Card[], swagger: boolean): 
     if (exploit && drawCame && (bucket === 'medium' || bucket === 'weakMade')) { lb -= 0.8; note += ' · careful: your draw may have come in'; }
     if (peek === 'has' && (middling || isBluffy)) { lb -= 0.7; note += ' · saw you peek: thinks you have it'; }
     if (peek === 'lacks' && (middling || isBluffy)) { lb += 0.7; note += ' · saw you peek: thinks you missed'; }
+    if (blindHero && middling) { lb += 0.6 * blindHero; note += ' · thinks you haven\'t looked'; }
     const pBet = 1 / (1 + Math.exp(-lb));
     const raiseTo = clampRaise(frac * pot, legal);
     return { fold: 0, passive: 1 - pBet, aggressive: pBet, raiseTo, note, bucket };
@@ -300,6 +315,11 @@ function postflop(v: SliderValues, spot: Spot, hole: Card[], swagger: boolean): 
   if (peek && hand.lastAggressor === spot.heroIdx) {
     if (peek === 'has') { if (thinValue) { lf += 0.9; lr -= 0.4; } note += ' · saw you peek: believes you'; }
     else { if (bucket !== 'air') lf -= 0.9; if (isBluffy) lr += 0.5; note += ' · saw you peek: doesn\'t believe you'; }
+  }
+  if (blindHero && hand.lastAggressor === spot.heroIdx) {
+    if (bucket !== 'air') lf -= 1.2 * blindHero;
+    if (valueHand) lr += 0.5 * blindHero;
+    note += ' · thinks you haven\'t looked';
   }
   const [pf, pc, pr] = softmax([lf, lc, lr]);
   const raiseTo = clampRaise(hand.currentBet + Math.max(hand.lastRaiseSize, frac * (pot + legal.callAmount)), legal);
@@ -363,8 +383,33 @@ function autopilot(spot: Spot): Dist {
   return { fold: 1 - pCall, passive: pCall, aggressive: 0, raiseTo: 0, note: 'autopilot' };
 }
 
+/**
+ * Playing blind: the bot hasn't looked, so nothing here depends on its cards. It keeps the betting going
+ * before the flop, then plays the pot by price and nerve: aggressive players fire, everyone folds to big bets.
+ */
+function blindPlay(v: SliderValues, spot: Spot): Dist {
+  const { hand, legal, bb } = spot;
+  const aggroW = unit(v.aggro);
+  const pot = hand.pot;
+  if (hand.street === 'preflop') {
+    const raiseBB = hand.currentBet / bb;
+    if (raiseBB <= 1) return { fold: 0, passive: 0.6 - 0.3 * aggroW, aggressive: 0.4 + 0.3 * aggroW, raiseTo: clampRaise(hand.currentBet + 2 * bb + 2 * bb * aggroW, legal), note: 'playing blind' };
+    const pIn = raiseBB <= 6 ? 0.9 : raiseBB <= 15 ? 0.55 : 0.2;
+    return { fold: 1 - pIn, passive: pIn * (0.85 - 0.2 * aggroW), aggressive: pIn * (0.15 + 0.2 * aggroW), raiseTo: clampRaise(hand.currentBet * 2.5, legal), note: 'playing blind' };
+  }
+  if (legal.canCheck) {
+    const pBet = 0.2 + 0.35 * aggroW;
+    return { fold: 0, passive: 1 - pBet, aggressive: pBet, raiseTo: clampRaise(0.6 * pot, legal), note: 'playing blind' };
+  }
+  const needed = legal.callAmount / (pot + legal.callAmount);
+  const pf = clamp01(needed * 1.6 - 0.05 - 0.1 * unit(v.sticky));
+  const pr = (1 - pf) * 0.08 * aggroW;
+  return { fold: pf, passive: 1 - pf - pr, aggressive: pr, raiseTo: clampRaise(hand.currentBet + pot, legal), note: 'playing blind' };
+}
+
 /** The bot's full decision distribution in this spot, for these hole cards. */
 export function policy(p: Profile, v: SliderValues, spot: Spot, hole: Card[], swagger: boolean): Dist {
+  if (spot.blind) return normalize(blindPlay(v, spot), spot.legal);
   const main = normalize(spot.hand.street === 'preflop' ? preflop(v, spot, hole, swagger) : postflop(v, spot, hole, swagger), spot.legal);
   const ap = autopilotChance(v.attention);
   let mixed = main;
@@ -376,6 +421,9 @@ export function policy(p: Profile, v: SliderValues, spot: Spot, hole: Card[], sw
   // Quirks are hard rules: they override everything, autopilot included.
   return normalize(applyQuirks(mixed, p.quirks, spot, hole), spot.legal);
 }
+
+/** Chance a bot plays a hand blind, without looking: only show-offs (swagger 6+); swagger 10 → 1 hand in 17. */
+export const blindChance = (swagger: number) => Math.max(0, swagger - 5) * 0.012;
 
 /** Chance this bot plays 7-2 "for the bounty" when dealt it: swagger 10 → 40%. */
 export const swaggerChance = (swagger: number, hole: Card[]) => (isSevenDeuce(hole) ? swagger * 0.04 : 0);

@@ -95,6 +95,7 @@ describe('peek: at the table', () => {
   /** Play hands calling down; look at your cards on each of your turns when `when` says so. */
   function session(when: 'never' | 'always' | 'calm', hands = 120) {
     const c = new GameController(ps, { roster: ['ph_alex', 'ph_sam', 'ph_jordan', 'ph_casey'], neighbors: 0, mode: 'blind', rules: DEFAULT_RULES, seed: 31 });
+    c.peekMode = true;
     const recs: HandRecord[] = [];
     for (let n = 0; n < hands; n++) {
       const h = c.startHand();
@@ -140,13 +141,22 @@ describe('peek: at the table', () => {
     expect(x).toEqual(y);
   });
 
-  it('nobody catches a look before the flop', () => {
-    const c = new GameController(ps, { roster: ['ph_alex', 'ph_sam'], neighbors: 0, mode: 'blind', rules: DEFAULT_RULES, seed: 4 });
+  it('a look at the deal can be seen, but it tells nobody anything', () => {
+    const c = new GameController(ps, { roster: ['ph_alex', 'ph_sam', 'ph_jordan', 'ph_casey'], neighbors: 0, mode: 'blind', rules: DEFAULT_RULES, seed: 4 });
+    c.peekMode = true;
     const h = c.startHand();
     while (!c.isHeroTurn()) c.botStep();
     expect(h.street).toBe('preflop');
-    expect(c.heroPeek()).toBeNull();
-    expect(c.peeks).toHaveLength(0);
+    let seen = 0;
+    for (let k = 0; k < 6; k++) {
+      const ev = c.heroPeek()!;
+      expect(ev.scare).toBeNull();
+      expect(ev.seen.every((s) => s.read === null)).toBe(true);
+      seen += ev.seen.length;
+    }
+    expect(seen).toBeGreaterThan(0);
+    // Before any claim, a deal look doesn't put an eye on anyone.
+    for (const p of h.players) if (p.playerId !== 'hero') expect(c.sawPeek(p.playerId)).toBe(false);
   });
 
   it('only bots that saw a peek get the read, and only after it', () => {

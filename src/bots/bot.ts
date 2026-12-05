@@ -9,6 +9,8 @@ import type { TableStyle } from './style';
 export interface BotHandState {
   /** Decided once when dealt: is this bot playing its 7-2 for the bounty? */
   swagger: boolean;
+  /** Playing this hand blind, without looking at its cards. */
+  blind?: boolean;
 }
 
 export function dealBot(rt: BotRuntime, p: Profile, hole: Card[], rng: Rng): BotHandState {

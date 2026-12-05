@@ -78,6 +78,7 @@ export function useBanter(game: GameController | null, hand: Hand | null, tick: 
 
   const chat = (c: QuickChat) => {
     if (!game) return;
+    if (c === 'noLook' && !game.hand?.done) game.heroClaimNoLook();
     const { hero, replies } = engineFor(game).onHeroChat(game, c);
     add(hero);
     add(replies, 900);

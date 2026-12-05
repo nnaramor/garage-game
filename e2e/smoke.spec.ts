@@ -159,3 +159,18 @@ test('peek mode (on by default): cards stay face down until you hold Look, and t
   await expect(page.getByTestId('peek-button')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test('"haven\'t looked": say it once a hand from quick chat, and the table answers', async ({ page }) => {
+  const errors = watchErrors(page);
+  await importPack(page);
+  await startSession(page, ['Caller', 'Sharp', 'Moody']);
+  await page.getByRole('button', { name: 'Quick chat' }).click();
+  const claim = page.getByRole('button', { name: "Haven't looked" });
+  await expect(claim).toBeVisible();
+  await claim.click();
+  // You say it (a speech bubble), and you can't say it again this hand.
+  await expect(page.getByText(/looked|look|blind|Cards\? What cards|No peeking|chances/).first()).toBeVisible();
+  await page.getByRole('button', { name: 'Quick chat' }).click();
+  await expect(page.getByRole('button', { name: "Haven't looked" })).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
