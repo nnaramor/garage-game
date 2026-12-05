@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { useApp } from '../../store/app';
 import { db } from '../../db/db';
 import { blankProfile, saveProfile } from '../../profiles/edit';
-import { initialsOf } from '../../profiles/build';
+import { initialsOf, sliderValues } from '../../profiles/build';
+import { memoryOf } from '../../bots/peek';
 import { ARCHETYPE_LABELS, SLIDER_HELP, SLIDER_KEYS, SLIDER_LABELS, type Archetype, type Confidence, type Profile } from '../../profiles/types';
 import { Btn, Screen } from '../bits';
 import { Chips, Section, Step, TextField, Toggle } from './fields';
@@ -95,6 +96,13 @@ export function ProfileEditor() {
             <span className="block text-xs text-muted">0 is silent, 10 never stops</span>
           </span>
           <Step label="Talkativeness" min={0} max={10} value={Math.round((p.chattiness ?? 0.4) * 10)} set={(v) => up({ chattiness: v / 10 })} />
+        </div>
+        <div className="mt-3 flex items-center justify-between">
+          <span>
+            <span className="block text-sm">Remembers {P.his} cards</span>
+            <span className="block text-xs text-muted">Low: looks again when a card might have helped (a tell). {p.memory === undefined ? 'Now set from attention and skill.' : ''}</span>
+          </span>
+          <Step label="Remembers cards" min={1} max={10} value={memoryOf(p, sliderValues(p.sliders))} set={(v) => up({ memory: v })} />
         </div>
       </Section>
       <BanterEditor banter={p.banter} states={p.states} set={(banter) => up({ banter })} P={P} />

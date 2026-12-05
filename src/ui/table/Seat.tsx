@@ -58,6 +58,11 @@ export function Seat({ game, hand, idx, seatId, stack, xy, slot, shown, equity, 
                   <svg width="12" height="8" viewBox="0 0 12 8" aria-hidden="true"><path d="M1 4c1.4-2 3-3 5-3s3.6 1 5 3c-1.4 2-3 3-5 3S2.4 6 1 4z" fill="none" stroke="currentColor" strokeWidth="1.2" /><circle cx="6" cy="4" r="1.4" fill="currentColor" /></svg>
                 </span>
               )}
+              {game.botPeekedNow(seatId) && (
+                <span className="absolute -top-3 left-1/2 z-[1] -translate-x-1/2" aria-label="looked at their cards again">
+                  <span key={hand.board.length} className="pop-in block rounded-full bg-gold px-1.5 font-display text-[10px] font-bold leading-[14px] text-on-gold shadow-[0_2px_6px_rgba(0,0,0,.4)]">peek</span>
+                </span>
+              )}
               {inHand && (
                 <span className="absolute -bottom-1 -right-4 flex" aria-label="in the hand">
                   <span className="-rotate-12"><CardBack size="xs" /></span>

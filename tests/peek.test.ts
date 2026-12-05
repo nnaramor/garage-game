@@ -7,10 +7,12 @@ import { makeProfile, sliders } from '../src/profiles/build';
 import { policy } from '../src/bots/policy';
 import { positionLabels } from '../src/bots/positions';
 import { inferRange } from '../src/bots/inverse';
-import { hadIt, learnPeek, noticeChance, peekPrior, peekReadAt, readFromBelief, scareOf, type PeekEvent } from '../src/bots/peek';
+import { botPeekChance, hadIt, learnPeek, memoryOf, noticeChance, peekPrior, peekReadAt, readFromBelief, relationOf, scareOf, type PeekEvent } from '../src/bots/peek';
+import { peekTells } from '../src/coach/tells';
+import type { Profile } from '../src/profiles/types';
 import { peekHabits, peekLeaks } from '../src/training/peeks';
 import type { HandRecord } from '../src/db/records';
-import { mkHand, idx } from './helpers';
+import { mkHand, idx, checkDown } from './helpers';
 
 const ps = placeholderProfiles();
 
@@ -204,5 +206,67 @@ describe('peek: your habits', () => {
     expect(leaks[0].text).toMatch(/when you don't have/);
     // Looking every time is no tell.
     expect(peekLeaks([...Array(6)].map(() => rec(false, true)).concat([...Array(5)].map(() => rec(true, true))))).toHaveLength(0);
+  });
+});
+
+describe('bots that peek', () => {
+  it('a card that might have helped is what makes a forgetful player look', () => {
+    expect(relationOf(parseCards('Qh9d'), parseCards('Kh8h3c2h'))).toBe('piece'); // one heart
+    expect(relationOf(parseCards('Qc9d'), parseCards('Kh8h3c2h'))).toBe('scaryMiss');
+    expect(relationOf(parseCards('8c9d'), parseCards('Kh8d3c3s'))).toBe('scaryMiss');
+    expect(relationOf(parseCards('3h9d'), parseCards('Kh8d3c3s'))).toBe('piece');
+    expect(relationOf(parseCards('TcJd'), parseCards('Kh2d7c9s6d'))).toBe('piece'); // ten fits 6-7-9
+    expect(relationOf(parseCards('AcKd'), parseCards('Kh2d7c9s6d'))).toBe('scaryMiss');
+    expect(relationOf(parseCards('AcKd'), parseCards('Kh2d7c9s'))).toBe('calm');
+    expect(botPeekChance(10, 'piece')).toBe(0);
+    expect(botPeekChance(3, 'piece')).toBeGreaterThan(botPeekChance(7, 'piece'));
+    expect(botPeekChance(5, 'piece')).toBeGreaterThan(5 * botPeekChance(5, 'scaryMiss'));
+  });
+
+  it('memory comes from the profile, or from attention and skill', () => {
+    const v = { loose: 5, aggro: 5, skill: 2, sticky: 5, bluff: 5, tilt: 3, attention: 3, swagger: 1 };
+    expect(memoryOf({ memory: 9 } as Profile, v)).toBe(9);
+    expect(memoryOf({} as Profile, v)).toBeLessThan(memoryOf({} as Profile, { ...v, skill: 9, attention: 9 }));
+  });
+
+  function play(memory: number, hands = 150) {
+    const c = new GameController(ps.map((p) => ({ ...p, memory })), { roster: ['ph_alex', 'ph_sam', 'ph_jordan', 'ph_casey', 'ph_riley'], neighbors: 0, mode: 'blind', rules: DEFAULT_RULES, seed: 12 });
+    const recs: HandRecord[] = [];
+    for (let n = 0; n < hands; n++) {
+      const h = c.startHand();
+      while (!h.done) {
+        if (c.isHeroTurn()) { const L = h.legal(); c.heroAct(L.canCheck ? { type: 'check' } : { type: 'call' }); } else c.botStep();
+      }
+      recs.push(c.finishHand());
+    }
+    return recs;
+  }
+
+  it('looking is only a tell: it never changes how anyone plays', () => {
+    const sharp = play(10), forgetful = play(2);
+    expect(sharp.every((r) => !r.botPeeks)).toBe(true);
+    const looks = forgetful.flatMap((r) => r.botPeeks ?? []);
+    expect(looks.length).toBeGreaterThan(30);
+    for (let i = 0; i < sharp.length; i++) expect(forgetful[i].events).toEqual(sharp[i].events);
+  });
+
+  it('most second looks come from a hand the card connected with', () => {
+    const recs = play(3, 400);
+    let piece = 0, all = 0;
+    for (const r of recs) for (const b of r.botPeeks ?? []) {
+      const p = r.players.find((x) => x.playerId === b.playerId)!;
+      all++;
+      if (relationOf(p.hole, r.board.slice(0, b.boardLen)) === 'piece') piece++;
+    }
+    expect(all).toBeGreaterThan(50);
+    expect(piece / all).toBeGreaterThan(0.6);
+  });
+
+  it('after a showdown, says what the player who looked was holding', () => {
+    const h = mkHand([['bot', 200], ['hero', 200]], { hole: { bot: 'QhQd', hero: 'Ac5d' }, board: 'Kh8h3c2h7s', seed: 3 });
+    checkDown(h);
+    const turn = h.events.findIndex((e) => e.kind === 'street' && e.street === 'turn') + 1;
+    const lines = peekTells(h, [{ playerId: 'bot', street: 'turn', at: turn, boardLen: 4 }], () => ({ name: 'Sam', gender: 'f' }));
+    expect(lines).toEqual(['Sam looked again when the turn brought a third heart. She held Q♥ Q♦: one heart.']);
   });
 });

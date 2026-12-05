@@ -127,6 +127,11 @@ export interface Profile {
   gender?: import('./pronouns').Gender;
   /** How much this player talks, 0–1. Unset is 0.4. */
   chattiness?: number;
+  /**
+   * How well this player remembers their cards, 1–10. Forgetful players look again when a card comes that might
+   * have helped them, which is a tell. Unset: worked out from attention and skill.
+   */
+  memory?: number;
   /** Short initials for the avatar. */
   initials: string;
   retired: boolean;

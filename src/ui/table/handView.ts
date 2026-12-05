@@ -43,10 +43,11 @@ export function shownCards(h: Hand): Map<number, number[]> {
 }
 
 /** The last few things that happened, newest last, in plain words ("Sam raises to $12"). */
-export function recentActions(h: Hand, nameOf: (i: number) => string, n = 3): string[] {
+export function recentActions(h: Hand, nameOf: (i: number) => string, n = 3, extra: { at: number; text: string }[] = []): string[] {
   const out: string[] = [];
   let betMade = false;
-  for (const e of h.events as HandEvent[]) {
+  for (const [k, e] of (h.events as HandEvent[]).entries()) {
+    for (const x of extra) if (x.at === k) out.push(x.text);
     if (e.kind === 'street') {
       betMade = false;
       out.push(`The ${e.street} comes`);
@@ -64,5 +65,6 @@ export function recentActions(h: Hand, nameOf: (i: number) => string, n = 3): st
     else if (a.type === 'check') out.push(`${who} check${s}`);
     else out.push(`${who} fold${s}`);
   }
+  for (const x of extra) if (x.at >= h.events.length) out.push(x.text);
   return out.slice(-n);
 }

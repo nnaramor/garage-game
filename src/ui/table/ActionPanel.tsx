@@ -7,6 +7,8 @@ import { checkpointRetro } from '../useCheckpoint';
 import { recentActions, summaryFor } from './handView';
 import { Summary } from './Summary';
 import { PeekCards } from './PeekCards';
+import { peekTells } from '../../coach/tells';
+import { pro } from '../../profiles/pronouns';
 import { feedbackLog } from '../../coach/instant';
 import { amt } from './money';
 import { ordinal } from '../../casino/casino';
@@ -84,7 +86,7 @@ export function ActionPanel({ game, hand, heroTurn, ff, setFf, onNext, bump, bef
   } else if (hand.done) {
     body = (
       <>
-        <Summary s={summaryFor(game, hand)} cards={cards} retro={checkpointRetro(hand)} feedback={feedbackLog.get(hand)} />
+        <Summary s={summaryFor(game, hand)} cards={cards} retro={[...peekTells(hand, game.botPeeks, (id) => ({ name: game.nameOf(id), gender: game.profiles.get(id)?.gender })), ...checkpointRetro(hand)]} feedback={feedbackLog.get(hand)} />
         {nightOver ? (
           <Btn kind="primary" className="h-14 shrink-0" onClick={onNext}>See tonight's results</Btn>
         ) : heroOut ? (
@@ -150,7 +152,7 @@ export function ActionPanel({ game, hand, heroTurn, ff, setFf, onNext, bump, bef
           </div>
         </div>
         <ol className="flex min-h-0 flex-1 flex-col justify-end gap-0.5 overflow-hidden border-l-2 border-line pl-3 text-[13px] leading-5" aria-label="Recent action">
-          {recentActions(hand, (i) => game.nameOf(hand.players[i].playerId), 4).map((t, k, xs) => (
+          {recentActions(hand, (i) => game.nameOf(hand.players[i].playerId), 4, game.botPeeks.map((b) => ({ at: b.at, text: `${game.nameOf(b.playerId)} looks at ${pro(game.profiles.get(b.playerId)).his} cards again` }))).map((t, k, xs) => (
             <li key={`${hand.events.length}-${k}`} className={`truncate ${k === xs.length - 1 ? 'fade-in text-ink-soft' : 'text-faint'}`}>{t}</li>
           ))}
         </ol>

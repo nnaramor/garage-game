@@ -61,6 +61,8 @@ export interface HandRecord {
   peekMode?: boolean;
   /** Peek mode: each time you looked at your cards after the flop, and who saw it. */
   peeks?: import('../bots/peek').PeekEvent[];
+  /** Bots that looked at their cards again as a street came. */
+  botPeeks?: import('../bots/peek').BotPeek[];
   /** Bots that had you down as a draw-chaser during this hand (so its ranges can be read back exactly). */
   drawReads?: string[];
 }

@@ -1,7 +1,8 @@
 import type { Card } from '../engine/cards';
 import { evaluate, categoryOf, Cat } from '../engine/evaluator';
 import { suitOf } from '../engine/cards';
-import type { StreetName } from '../profiles/types';
+import { rankOf } from '../engine/cards';
+import type { Profile, SliderValues, StreetName } from '../profiles/types';
 import { boardTexture } from './buckets';
 
 /**
@@ -78,4 +79,62 @@ export function peekReadAt(peeks: PeekEvent[] | undefined, id: string, eventInde
     if (s?.read) read = s.read;
   }
   return read;
+}
+
+// ───────────────────────── Bots that peek ─────────────────────────
+//
+// The other direction: a forgetful player looks at their own cards again when a card comes, and mostly when it
+// might have helped them (one of the suit, the rank that paired, a card in the straight). So a second look says
+// "I've got a piece of that". Purely a tell: it never changes how the bot plays, and it's rolled from its own seed.
+
+/** A bot looked at its cards again. */
+export interface BotPeek {
+  playerId: string;
+  street: StreetName;
+  /** `hand.events.length` when it looked (right after the street was dealt). */
+  at: number;
+  boardLen: number;
+}
+
+/** How well a player remembers their cards, 1–10: the profile's own value, or from attention and skill. */
+export function memoryOf(p: Profile, v: SliderValues): number {
+  if (p.memory !== undefined) return Math.max(1, Math.min(10, p.memory));
+  return Math.max(1, Math.min(10, Math.round(2 + 0.4 * v.attention + 0.4 * v.skill)));
+}
+
+/** How the newest card relates to this hand: it might have helped ('piece'), it's scary but not for them, or calm. */
+export type Relation = 'piece' | 'scaryMiss' | 'calm';
+
+/** Ranks with the ace also low, for straight windows. */
+const lowAce = (rs: number[]) => (rs.includes(12) ? [...rs, -1] : rs);
+
+export function relationOf(hole: Card[], board: Card[]): Relation {
+  const scare = scareOf(board);
+  if (!scare) return 'calm';
+  if (scare === 'flush') {
+    const counts = [0, 0, 0, 0];
+    for (const c of board) counts[suitOf(c)]++;
+    const s = counts.indexOf(Math.max(...counts));
+    return hole.some((c) => suitOf(c) === s) ? 'piece' : 'scaryMiss';
+  }
+  if (scare === 'pair') {
+    const br = board.map(rankOf);
+    const paired = br.filter((r, i) => br.indexOf(r) !== i);
+    const hr = hole.map(rankOf);
+    return hr[0] === hr[1] || hr.some((r) => paired.includes(r)) ? 'piece' : 'scaryMiss';
+  }
+  // Straight: a hole card inside a five-rank window that already holds three board cards.
+  const br = lowAce(board.map(rankOf));
+  const hr = lowAce(hole.map(rankOf));
+  for (let lo = -1; lo <= 8; lo++) {
+    const inWin = (r: number) => r >= lo && r <= lo + 4;
+    if (new Set(br.filter(inWin)).size >= 3 && hr.some(inWin)) return 'piece';
+  }
+  return 'scaryMiss';
+}
+
+/** Chance a bot looks again as a street comes: memory 10 never; memory 3 about 3 in 5 when the card might help. */
+export function botPeekChance(memory: number, rel: Relation): number {
+  const base = 0.85 * Math.pow((10 - memory) / 9, 1.3);
+  return rel === 'piece' ? base : rel === 'scaryMiss' ? base * 0.12 : base * 0.06;
 }

@@ -12,7 +12,7 @@ import { emptyTendencies, updateReads, type HeroTendencies, type Reads } from '.
 import { drawOuts } from '../equity/outs';
 import { evaluate, categoryOf, Cat } from '../engine/evaluator';
 import type { Bucket, Profile } from '../profiles/types';
-import { scareOf, hadIt, noticeChance, peekPrior, readFromBelief, learnsPeeks, learnPeek, peekReadAt, type PeekEvent } from '../bots/peek';
+import { scareOf, hadIt, noticeChance, peekPrior, readFromBelief, learnsPeeks, learnPeek, peekReadAt, memoryOf, relationOf, botPeekChance, type PeekEvent, type BotPeek } from '../bots/peek';
 import { ENGINE_VERSION, type HandRecord, type InfoMode, type SessionRecord } from '../db/records';
 
 export const HERO = 'hero';
@@ -87,6 +87,8 @@ export class GameController {
   newReads: string[] = [];
   /** Peek mode: your looks at your cards this hand (after the flop) and who caught them. */
   peeks: PeekEvent[] = [];
+  /** Bots that looked at their cards again this hand, as each street came. */
+  botPeeks: BotPeek[] = [];
   /** Did you look at your cards at all this hand (peek mode)? */
   private peekedThisHand = false;
   /** Hands dealt and hands played voluntarily, per player, this session. */
@@ -172,6 +174,7 @@ export class GameController {
     this.handStartedAt = new Date().toISOString();
     this.stateAtDeal = {};
     this.peeks = [];
+    this.botPeeks = [];
     this.peekedThisHand = false;
     for (const p of h.players) {
       if (p.playerId === HERO) continue;
@@ -206,7 +209,9 @@ export class GameController {
     const facing = !h.legal().canCheck;
     const { action, dist } = decide(h, i, this.labels, this.profiles.get(id)!, this.runtimes.get(id)!, this.botStates.get(id)!, this.botRng, this.style, this.spotExtras(i));
     this.noteVoluntary(i, action);
+    const boardBefore = h.board.length;
     h.act(action);
+    this.afterAct(boardBefore);
     this.lastDecision = { seq: ++this.decisionSeq, idx: i, playerId: id, action, bucket: dist.bucket, street, facing };
     return action;
   }
@@ -249,6 +254,31 @@ export class GameController {
     const ev: PeekEvent = { street: h.street, at: h.events.length, boardLen: h.board.length, scare, seen };
     this.peeks.push(ev);
     return ev;
+  }
+
+  /**
+   * A new street came (and there's still betting to do): forgetful bots may look at their cards again, mostly when
+   * the card might have helped them. From its own seed, so it never touches the bots' decisions.
+   */
+  private afterAct(boardBefore: number) {
+    const h = this.hand!;
+    if (h.done || h.board.length <= boardBefore || h.board.length < 3) return;
+    const rng = makeRng(deriveSeed(this.session.botSeed(), `botpeek${h.board.length}`));
+    for (const p of h.players) {
+      const roll = rng.next();
+      if (p.playerId === HERO || p.folded || p.allIn) continue;
+      const prof = this.profiles.get(p.playerId)!;
+      const rt = this.runtimes.get(p.playerId)!;
+      if (this.tellOf(p.playerId) === 'dozing') continue;
+      const chance = botPeekChance(memoryOf(prof, effectiveSliders(rt, prof)), relationOf(p.hole, h.board));
+      if (roll < chance) this.botPeeks.push({ playerId: p.playerId, street: h.street, at: h.events.length, boardLen: h.board.length });
+    }
+  }
+
+  /** Did this bot look at its cards again on the street being played? */
+  botPeekedNow(id: string): boolean {
+    const h = this.hand;
+    return !!h && !h.done && this.botPeeks.some((b) => b.playerId === id && b.boardLen === h.board.length);
   }
 
   /** Did this bot catch you peeking this hand? */
@@ -297,7 +327,9 @@ export class GameController {
     if (!this.isHeroTurn()) throw new Error('Not your turn');
     this.noteDrawSpot(a);
     this.noteVoluntary(h.toAct, a);
+    const boardBefore = h.board.length;
     h.act(a);
+    this.afterAct(boardBefore);
   }
 
   /** Everyone's equity right now (Open mode). Exact on the flop and later. */
@@ -384,6 +416,7 @@ export class GameController {
       ...(this.session.rules.tournament ? { tournament: true } : {}),
       ...(this.session.rules.chipsOnly ? { chips: true } : {}),
       ...(this.peekedThisHand ? { peekMode: true } : {}),
+      ...(this.botPeeks.length ? { botPeeks: this.botPeeks.map((b) => ({ ...b })) } : {}),
       ...(this.peeks.length ? { peeks: this.peeks.map((p) => ({ ...p, seen: p.seen.map((x) => ({ ...x })) })) } : {}),
       ...(drawReads.length ? { drawReads } : {}),
     };

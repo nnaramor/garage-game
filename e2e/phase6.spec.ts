@@ -93,7 +93,10 @@ test('instant feedback shows a verdict as you act, and bad spots can be replayed
     if (await next.count()) await next.click({ timeout: 1000 }).catch(() => {});
     else {
       const fold = page.getByRole('button', { name: 'Fold', exact: true });
+      // Once you've folded, don't wait out the bots (at normal speed two of them can take longer than the steps allow).
+      const skip = page.getByRole('button', { name: 'Skip to the end of the hand' });
       if (await fold.count()) await fold.click({ timeout: 1000 }).catch(() => {});
+      else if (await skip.count()) await skip.click({ timeout: 1000 }).catch(() => {});
       else {
         const check = page.getByRole('button', { name: 'Check', exact: true });
         if (await check.count()) await check.click({ timeout: 1000 }).catch(() => {});
@@ -146,7 +149,10 @@ test('a season: tourney night, end the night, standings move on to the next mont
     if (await next.count()) await next.click({ timeout: 1000 }).catch(() => {});
     else {
       const fold = page.getByRole('button', { name: 'Fold', exact: true });
+      // Once you've folded, don't wait out the bots (at normal speed two of them can take longer than the steps allow).
+      const skip = page.getByRole('button', { name: 'Skip to the end of the hand' });
       if (await fold.count()) await fold.click({ timeout: 1000 }).catch(() => {});
+      else if (await skip.count()) await skip.click({ timeout: 1000 }).catch(() => {});
       else { const c = page.getByRole('button', { name: 'Check', exact: true }); if (await c.count()) await c.click({ timeout: 1000 }).catch(() => {}); }
     }
     await page.waitForTimeout(100);
@@ -238,7 +244,10 @@ test('the casino: your share of the pot buys a seat, the field plays down, and y
     if (await next.count()) await next.click({ timeout: 1000 }).catch(() => {});
     else {
       const fold = page.getByRole('button', { name: 'Fold', exact: true });
+      // Once you've folded, don't wait out the bots (at normal speed two of them can take longer than the steps allow).
+      const skip = page.getByRole('button', { name: 'Skip to the end of the hand' });
       if (await fold.count()) await fold.click({ timeout: 1000 }).catch(() => {});
+      else if (await skip.count()) await skip.click({ timeout: 1000 }).catch(() => {});
       else { const c = page.getByRole('button', { name: 'Check', exact: true }); if (await c.count()) await c.click({ timeout: 1000 }).catch(() => {}); }
     }
     await page.waitForTimeout(100);
@@ -257,7 +266,10 @@ async function foldThrough(page: Page, steps: number) {
     if (await next.count()) await next.click({ timeout: 1000 }).catch(() => {});
     else {
       const fold = page.getByRole('button', { name: 'Fold', exact: true });
+      // Once you've folded, don't wait out the bots (at normal speed two of them can take longer than the steps allow).
+      const skip = page.getByRole('button', { name: 'Skip to the end of the hand' });
       if (await fold.count()) await fold.click({ timeout: 1000 }).catch(() => {});
+      else if (await skip.count()) await skip.click({ timeout: 1000 }).catch(() => {});
       else { const c = page.getByRole('button', { name: 'Check', exact: true }); if (await c.count()) await c.click({ timeout: 1000 }).catch(() => {}); }
     }
     await page.waitForTimeout(100);
