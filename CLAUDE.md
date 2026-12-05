@@ -61,4 +61,4 @@ matching version.
 `{ "kind": "garage-game/table-pack", "version": 1, "name": "...", "profiles": [Profile, ...] }`
 See `src/profiles/types.ts` for `Profile`. Sliders 1–10 with confidence low/med/high: loose, aggro,
 skill, sticky, bluff, tilt, attention, swagger. Optional: states (moods), quirks, banter by event,
-chattiness 0–1, gender 'm' | 'f', adapts, memory 1–10 (low: looks at their cards again, a tell).
+chattiness 0–1, gender 'm' | 'f', adapts, memory 1–10 (low: looks at their cards again, a tell), straddle 0–10 (how keen to straddle).

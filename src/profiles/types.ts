@@ -140,6 +140,11 @@ export interface Profile {
    * have helped them, which is a tell. Unset: worked out from attention and skill.
    */
   memory?: number;
+  /**
+   * How keen this player is to straddle, 0–10: 0 never, 10 nearly every time the seat comes round (90%).
+   * A double straddle is about 0.6× as likely. Unset: worked out from aggro, swagger and looseness.
+   */
+  straddle?: number;
   /** Short initials for the avatar. */
   initials: string;
   retired: boolean;

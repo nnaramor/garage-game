@@ -427,10 +427,14 @@ export function policy(p: Profile, v: SliderValues, spot: Spot, hole: Card[], sw
  * Chance a bot straddles (level 1: twice the big blind, from the seat after it) or double straddles (level 2,
  * only after a straddle). Gamblers and show-offs do it; a solid, quiet player almost never does.
  */
-export function straddleChance(v: { loose: number; aggro: number; swagger: number }, level: 1 | 2): number {
-  const p = 0.05 + 0.03 * (v.aggro - 5) + 0.03 * (v.swagger - 5) + 0.02 * (v.loose - 5);
-  return Math.max(0, Math.min(0.45, p)) * (level === 2 ? 0.6 : 1);
+export function straddleChance(v: { loose: number; aggro: number; swagger: number }, level: 1 | 2, keen?: number): number {
+  const p = keen !== undefined ? 0.09 * Math.max(0, Math.min(10, keen)) : 0.05 + 0.03 * (v.aggro - 5) + 0.03 * (v.swagger - 5) + 0.02 * (v.loose - 5);
+  return Math.max(0, Math.min(keen !== undefined ? 0.9 : 0.45, p)) * (level === 2 ? 0.6 : 1);
 }
+
+/** A profile's straddle keenness on the 0–10 scale: its own setting, or what its sliders work out to. */
+export const straddleKeen = (keen: number | undefined, v: { loose: number; aggro: number; swagger: number }) =>
+  keen ?? Math.round(straddleChance(v, 1) / 0.09);
 
 export const blindChance = (swagger: number) => Math.max(0, swagger - 5) * 0.012;
 

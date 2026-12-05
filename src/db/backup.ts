@@ -60,13 +60,13 @@ export type ImportResult = { kind: 'pack'; added: number; updated: number; lines
 
 /**
  * Merge a pack's version of a player into the one you already have. Your edits win: sliders, moods,
- * quirks and notes stay as they are. New banter lines are added, and talkativeness, pronouns or memory fill in if unset.
+ * quirks and notes stay as they are. New banter lines are added, and talkativeness, pronouns, memory or straddling fill in if unset.
  */
 export function mergeIntoExisting(mine: Profile, theirs: Partial<Profile>): { merged: Profile; lines: number } {
   // A pack can say "use my lines instead" for a player (e.g. a rewrite of his personality).
   if ((theirs as { banterReplace?: boolean }).banterReplace && theirs.banter) {
     const lines = Object.values(theirs.banter).reduce((n, ls) => n + (ls?.length ?? 0), 0);
-    return { merged: { ...mine, banter: theirs.banter, chattiness: theirs.chattiness ?? mine.chattiness, gender: mine.gender ?? theirs.gender, memory: mine.memory ?? theirs.memory }, lines };
+    return { merged: { ...mine, banter: theirs.banter, chattiness: theirs.chattiness ?? mine.chattiness, gender: mine.gender ?? theirs.gender, memory: mine.memory ?? theirs.memory, straddle: mine.straddle ?? theirs.straddle }, lines };
   }
   const banter = { ...mine.banter };
   let lines = 0;
@@ -76,7 +76,7 @@ export function mergeIntoExisting(mine: Profile, theirs: Partial<Profile>): { me
     if (add.length) { banter[ev] = [...(banter[ev] ?? []), ...add]; lines += add.length; }
   }
   return {
-    merged: { ...mine, banter, chattiness: mine.chattiness ?? theirs.chattiness, gender: mine.gender ?? theirs.gender, memory: mine.memory ?? theirs.memory },
+    merged: { ...mine, banter, chattiness: mine.chattiness ?? theirs.chattiness, gender: mine.gender ?? theirs.gender, memory: mine.memory ?? theirs.memory, straddle: mine.straddle ?? theirs.straddle },
     lines,
   };
 }
@@ -98,7 +98,7 @@ export async function importFile(text: string): Promise<ImportResult> {
         const exists = await db.profiles.get(raw.id);
         if (exists) {
           const m = mergeIntoExisting(exists, raw);
-          if (m.lines || m.merged.chattiness !== exists.chattiness || m.merged.gender !== exists.gender || m.merged.memory !== exists.memory) {
+          if (m.lines || m.merged.chattiness !== exists.chattiness || m.merged.gender !== exists.gender || m.merged.memory !== exists.memory || m.merged.straddle !== exists.straddle) {
             await db.profiles.put(m.merged);
             updated++;
             lines += m.lines;

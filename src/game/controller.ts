@@ -189,7 +189,7 @@ export class GameController {
         const prof = this.profiles.get(id), rt = this.runtimes.get(id);
         if (!prof || !rt) return false;
         const v = effectiveSliders(rt, prof);
-        return rng.next() < straddleChance(v, level) * (this.style.id === 'garage' ? 1 : 0.4);
+        return rng.next() < straddleChance(v, level, prof.straddle) * (this.style.id === 'garage' ? 1 : 0.4);
       };
     }
     this.heroStraddleNext = false;

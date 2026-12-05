@@ -70,6 +70,9 @@ describe('straddles', () => {
     expect(straddleChance(calm, 1)).toBe(0);
     expect(straddleChance(wild, 1)).toBeGreaterThan(0.2);
     expect(straddleChance(wild, 2)).toBeLessThan(straddleChance(wild, 1));
+    // A profile's own setting wins over its sliders.
+    expect(straddleChance(calm, 1, 10)).toBeCloseTo(0.9);
+    expect(straddleChance(wild, 1, 0)).toBe(0);
   });
 
   it('at the table: your straddle is for one hand, bots straddle sometimes, and records keep it', () => {
