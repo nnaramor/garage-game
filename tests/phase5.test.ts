@@ -68,6 +68,20 @@ describe('logging a real hand', () => {
     expect(n).toEqual([expect.objectContaining({ key: 'loose', from: 9, to: 9, confidence: 'med' })]);
   });
 
+  it('straddling and re-checking cards move those traits, starting from what the sliders worked out', () => {
+    const p = makeProfile({ id: 'a', name: 'A', sliders: sliders([5, 5, 5, 5, 5, 5, 5, 5], 'low') });
+    const n = suggestNudges(p, ['straddled', 'recheckedCards']);
+    const s = n.find((x) => x.key === 'straddle')!, m = n.find((x) => x.key === 'memory')!;
+    expect(s.to).toBe(s.from + 2);
+    expect(m.to).toBe(m.from - 2);
+    const next = applyNudges(p, n);
+    expect(next.straddle).toBe(s.to);
+    expect(next.memory).toBe(m.to);
+    // Its own setting is the starting point once set, and the scale stops at 10.
+    expect(suggestNudges({ ...p, straddle: 9 }, ['straddled'])).toEqual([expect.objectContaining({ key: 'straddle', from: 9, to: 10 })]);
+    expect(suggestNudges({ ...p, straddle: 10 }, ['straddled'])).toEqual([]);
+  });
+
   it('opposite observations cancel out', () => {
     const p = makeProfile({ id: 'a', name: 'A' });
     expect(suggestNudges(p, ['playedLots', 'playedFew'])).toEqual([]);

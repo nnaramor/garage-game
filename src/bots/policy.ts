@@ -118,7 +118,7 @@ function shortHanded(spot: Spot, v: SliderValues): number {
  * Probabilities are smooth (no hard cutoffs) so reading a range backwards never rules a hand out completely.
  */
 function shortStack(v: SliderValues, spot: Spot, hole: Card[], swagger: boolean): Dist | null {
-  const { hand, idx, legal, labels, bb } = spot;
+  const { hand, idx, legal, bb } = spot;
   const me = hand.players[idx];
   const mine = me.stack + me.committed;
   const biggestOther = Math.max(0, ...hand.players.map((p, i) => (i !== idx && !p.folded ? p.stack + p.committed : 0)));
@@ -132,7 +132,7 @@ function shortStack(v: SliderValues, spot: Spot, hole: Card[], swagger: boolean)
 
   if (hist.raises === 0) {
     // First in (limpers or not): shove range widens as the stack shrinks, and in late seats.
-    const label = labels[idx];
+    const label = seatLabel(spot);
     const seat = label === 'SB' ? 1.6 : OPEN_FACTOR[label] ?? 1;
     const depth = clamp01(0.06 + (SHORT_STACK_BB - effBB) * 0.03);
     const width = Math.min(0.75, depth * (1 + (seat - 1) * (0.4 + 0.6 * skillW)) * (0.64 + 0.04 * v.loose) * (0.8 + 0.04 * v.aggro) * (hist.limpers ? 0.85 : 1));
@@ -152,14 +152,24 @@ function shortStack(v: SliderValues, spot: Spot, hole: Card[], swagger: boolean)
   return { fold: 1 - pIn, passive: pIn - pReshove, aggressive: pReshove, raiseTo: allIn, note: `short (${effBB.toFixed(0)} bb): calls top ${(width * 100).toFixed(0)}% for ${(need * 100).toFixed(0)}%` };
 }
 
+/**
+ * A seat's position label for preflop play. The last straddler plays as the big blind: money already in, and
+ * the last to act before the flop.
+ */
+function seatLabel(spot: Spot): string {
+  const h = spot.hand;
+  if (h.straddles && h.events.some((e) => e.kind === 'post' && e.blind === 'straddle' && e.player === spot.idx && e.amount === h.bigPost)) return 'BB';
+  return spot.labels[spot.idx];
+}
+
 function preflop(v: SliderValues, spot: Spot, hole: Card[], swagger: boolean): Dist {
   if (spot.tournament) {
     const s = shortStack(v, spot, hole, swagger);
     if (s) return s;
   }
-  const { hand, idx, legal, labels, bb } = spot;
+  const { hand, idx, legal, bb } = spot;
   const me = hand.players[idx];
-  const label = labels[idx];
+  const label = seatLabel(spot);
   const skillW = unit(v.skill);
   const pct = percentiles(v.skill)[classOf(hole[0], hole[1])];
   const q = swagger ? 0 : pct; // swaggering with 7-2: play it like a real hand

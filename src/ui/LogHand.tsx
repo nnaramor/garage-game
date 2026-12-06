@@ -3,8 +3,7 @@ import { useApp } from '../store/app';
 import { db } from '../db/db';
 import { parseCards } from '../engine/cards';
 import { saveProfile } from '../profiles/edit';
-import { OBSERVATIONS, applyNudges, suggestNudges, type Nudge, type ObservationId } from '../profiles/realHands';
-import { SLIDER_LABELS } from '../profiles/types';
+import { OBSERVATIONS, applyNudges, nudgeLabel, suggestNudges, type Nudge, type ObservationId } from '../profiles/realHands';
 import { Btn, Screen } from './bits';
 import { pro } from '../profiles/pronouns';
 
@@ -54,7 +53,7 @@ export function LogHand() {
     const keep = nudges.filter((n) => accepted.has(n.key));
     if (keep.length) await saveProfile(applyNudges(fresh, keep), 'Logged a real hand');
     await reloadProfiles();
-    setDone(keep.length ? `Updated ${fresh.name}: ${keep.map((n) => SLIDER_LABELS[n.key].toLowerCase()).join(', ')}.` : `Saved to ${fresh.name}'s notes. Sheet unchanged.`);
+    setDone(keep.length ? `Updated ${fresh.name}: ${keep.map((n) => nudgeLabel(n.key).toLowerCase()).join(', ')}.` : `Saved to ${fresh.name}'s notes. Sheet unchanged.`);
   };
 
   if (done) {
@@ -84,7 +83,7 @@ export function LogHand() {
                   <span aria-hidden="true" className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 ${on ? 'border-gold bg-gold text-on-gold' : 'border-line-strong'}`}>{on ? '✓' : ''}</span>
                   <span>
                     <span className="block font-semibold">
-                      {SLIDER_LABELS[n.key]}: {n.from === n.to ? `stays ${n.to}, more sure (${n.confidence})` : `${n.from} → ${n.to}`}
+                      {nudgeLabel(n.key)}: {n.from === n.to ? `stays ${n.to}, more sure (${n.confidence})` : `${n.from} → ${n.to}`}
                     </span>
                     <span className="block text-xs leading-4 text-muted">{n.why}</span>
                   </span>

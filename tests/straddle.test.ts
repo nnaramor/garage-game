@@ -2,7 +2,10 @@ import { describe, it, expect } from 'vitest';
 import { DEFAULT_RULES } from '../src/engine/session';
 import { GameController } from '../src/game/controller';
 import { placeholderProfiles } from '../src/profiles/placeholders';
-import { straddleChance } from '../src/bots/policy';
+import { policy, straddleChance } from '../src/bots/policy';
+import { positionLabels } from '../src/bots/positions';
+import { makeProfile, sliders } from '../src/profiles/build';
+import { parseCards } from '../src/engine/cards';
 import { replayHand } from '../src/hero/stats';
 import { recentActions } from '../src/ui/table/handView';
 import { mkHand, idx, who, checkDown } from './helpers';
@@ -62,6 +65,23 @@ describe('straddles', () => {
     const r = replayHand(rec);
     expect(r.straddles).toBe(2);
     expect(r.bigPost).toBe(8);
+  });
+
+  it('the straddler defends a raise like a big blind, not like the first seat', () => {
+    const bot = makeProfile({ id: 'p', name: 'P', sliders: sliders([5, 5, 6, 5, 5, 3, 8, 3], 'high') });
+    const v = { loose: 5, aggro: 5, skill: 6, sticky: 5, bluff: 5, tilt: 3, attention: 8, swagger: 1 };
+    // The button raises to 4 big posts and everyone folds round: once to a straddler, once (no straddle) to the big blind.
+    const facing = (straddle: boolean, defender: string) => {
+      const h = mkHand(six(), { cfg: { straddle: asks(straddle ? { s1: 1 } : {}) }, seed: 2 });
+      while (who(h) !== 'btn') h.act({ type: 'fold' });
+      h.act({ type: 'raise', to: 4 * h.bigPost });
+      while (who(h) !== defender) h.act({ type: 'fold' });
+      return { hand: h, idx: idx(h, defender), legal: h.legal(), labels: positionLabels(6), bb: h.bigPost };
+    };
+    const asStraddler = facing(true, 's1'), asBB = facing(false, 'bb');
+    for (const hole of ['Jd7s', '9d7s', 'Tc6d', 'Kc4h', 'Qs9s'].map(parseCards)) {
+      expect(policy(bot, v, asStraddler, hole, false).fold).toBeCloseTo(policy(bot, v, asBB, hole, false).fold, 1);
+    }
   });
 
   it('gamblers straddle, careful players almost never do, and doubling is rarer', () => {
