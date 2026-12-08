@@ -72,7 +72,10 @@ export function Roster() {
     setPicked(next);
   };
 
-  return (
+  // Two steps: who showed up, then what game you're playing.
+  const [step, setStep] = useState<'who' | 'game'>('who');
+
+  if (step === 'who') return (
     <Screen title="Who showed up?" kicker="NEW SESSION" back={() => go('home')}>
       <p className="-mt-2 text-sm text-muted">{total} of 8 seats filled, plus you.</p>
       {(() => {
@@ -134,38 +137,14 @@ export function Roster() {
         </span>
         <input type="checkbox" checked={mirror} disabled={!mirror && full} onChange={(e) => setMirror(e.target.checked)} className="h-6 w-6 shrink-0 accent-gold" />
       </label>
+      <Btn kind="primary" className="sticky bottom-[max(12px,env(safe-area-inset-bottom))] h-14 text-lg shadow-lg" disabled={total < 1} onClick={() => { setStep('game'); window.scrollTo(0, 0); }}>
+        Next: the game
+      </Btn>
+    </Screen>
+  );
 
-      <fieldset className="flex flex-col gap-2">
-        <legend className="mb-2 font-display text-xs tracking-[.1em] text-gold">MODE</legend>
-        {MODES.map((m) => (
-          <button
-            key={m.id}
-            disabled={!m.ready}
-            onClick={() => setMode(m.id)}
-            aria-pressed={mode === m.id}
-            className={`flex min-h-12 items-center justify-between rounded-xl border px-3 py-2 text-left transition-colors disabled:opacity-40 ${mode === m.id ? 'border-gold bg-gold-tint' : 'border-line bg-raised'}`}
-          >
-            <span className="shrink-0 whitespace-nowrap font-semibold">{m.name}</span>
-            <span className="ml-3 text-right text-xs text-muted">{m.desc}</span>
-          </button>
-        ))}
-      </fieldset>
-
-      <fieldset className="flex flex-col gap-2">
-        <legend className="mb-2 font-display text-xs tracking-[.1em] text-gold">TABLE STYLE</legend>
-        {Object.values(TABLE_STYLES).map((st) => (
-          <button
-            key={st.id}
-            onClick={() => void setSettings({ tableStyle: st.id })}
-            aria-pressed={settings.tableStyle === st.id}
-            className={`flex min-h-12 flex-col items-start justify-center rounded-xl border px-3 py-2 text-left ${settings.tableStyle === st.id ? 'border-gold bg-gold-tint' : 'border-line bg-raised'}`}
-          >
-            <span className="font-semibold">{st.name}</span>
-            <span className="text-xs text-muted">{st.description}</span>
-          </button>
-        ))}
-      </fieldset>
-
+  return (
+    <Screen title="What are we playing?" kicker={`NEW SESSION · ${total} PLAYER${total === 1 ? '' : 'S'} PLUS YOU`} back={() => { setStep('who'); window.scrollTo(0, 0); }}>
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-2 font-display text-xs tracking-[.1em] text-gold">THE GAME</legend>
         <Pick
@@ -203,6 +182,37 @@ export function Roster() {
           onChange={(n) => setRules(withRise(rules, n))}
         />
         {rules.maxRebuys !== undefined && <p className="px-1 text-xs text-muted">Out of rebuys and out of chips means out of the game. It ends when you bust or nobody's left to play you.</p>}
+      </fieldset>
+
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-2 font-display text-xs tracking-[.1em] text-gold">TABLE STYLE</legend>
+        {Object.values(TABLE_STYLES).map((st) => (
+          <button
+            key={st.id}
+            onClick={() => void setSettings({ tableStyle: st.id })}
+            aria-pressed={settings.tableStyle === st.id}
+            className={`flex min-h-12 flex-col items-start justify-center rounded-xl border px-3 py-2 text-left ${settings.tableStyle === st.id ? 'border-gold bg-gold-tint' : 'border-line bg-raised'}`}
+          >
+            <span className="font-semibold">{st.name}</span>
+            <span className="text-xs text-muted">{st.description}</span>
+          </button>
+        ))}
+      </fieldset>
+
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-2 font-display text-xs tracking-[.1em] text-gold">HOW YOU PLAY</legend>
+        {MODES.map((m) => (
+          <button
+            key={m.id}
+            disabled={!m.ready}
+            onClick={() => setMode(m.id)}
+            aria-pressed={mode === m.id}
+            className={`flex min-h-12 items-center justify-between rounded-xl border px-3 py-2 text-left transition-colors disabled:opacity-40 ${mode === m.id ? 'border-gold bg-gold-tint' : 'border-line bg-raised'}`}
+          >
+            <span className="shrink-0 whitespace-nowrap font-semibold">{m.name}</span>
+            <span className="ml-3 text-right text-xs text-muted">{m.desc}</span>
+          </button>
+        ))}
       </fieldset>
 
       <Btn

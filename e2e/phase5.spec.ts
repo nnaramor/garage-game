@@ -49,10 +49,11 @@ test('mirror seat joins the table, and the luck ledger opens', async ({ page }) 
   await importPack(page);
   await page.getByRole('button', { name: 'Start a session' }).click();
   await page.getByRole('button', { name: /^CA\s*Caller/ }).click();
-  await page.getByRole('button', { name: /^Blind/ }).click();
   await page.getByRole('checkbox').first().check();
+  await page.getByRole('button', { name: 'Next: the game' }).click();
+  await page.getByRole('button', { name: /^Blind/ }).click();
   await page.getByRole('button', { name: 'Take a seat' }).click();
-  await expect(page.getByText('Mirror')).toBeVisible();
+  await expect(page.getByText('Mirror', { exact: true })).toBeVisible();
   for (let i = 0; i < 60; i++) {
     const next = page.getByRole('button', { name: 'Next hand' });
     if (await next.count()) await next.click({ timeout: 1000 }).catch(() => {});

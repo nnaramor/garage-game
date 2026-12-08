@@ -39,6 +39,7 @@ test('hand history lists hands and replays one step by step', async ({ page }) =
   await page.getByRole('button', { name: 'Start a session' }).click();
   await page.getByRole('button', { name: /^AL\s*Alex/ }).click();
   await page.getByRole('button', { name: /^JO\s*Jordan/ }).click();
+  await page.getByRole('button', { name: 'Next: the game' }).click();
   await page.getByRole('button', { name: /^Blind/ }).click();
   await page.getByRole('button', { name: 'Take a seat' }).click();
   // Play until at least two hands are done (not a fixed number of steps: bot speed varies by machine).
@@ -84,6 +85,7 @@ test('instant feedback shows a verdict as you act, and bad spots can be replayed
   await page.getByRole('button', { name: 'Start a session' }).click();
   await page.getByRole('button', { name: /^AL\s*Alex/ }).click();
   await page.getByRole('button', { name: /^JO\s*Jordan/ }).click();
+  await page.getByRole('button', { name: 'Next: the game' }).click();
   await page.getByRole('button', { name: /^Open/ }).click();
   await page.getByRole('button', { name: 'Take a seat' }).click();
   // Fold every hand until a verdict shows up.
@@ -282,6 +284,7 @@ test('closing the app mid-session: it offers to resume and picks up where you we
   await page.getByRole('button', { name: 'Start a session' }).click();
   await page.getByRole('button', { name: /^AL\s*Alex/ }).click();
   await page.getByRole('button', { name: /^JO\s*Jordan/ }).click();
+  await page.getByRole('button', { name: 'Next: the game' }).click();
   await page.getByRole('button', { name: /^Blind/ }).click();
   await page.getByRole('button', { name: 'Take a seat' }).click();
   await foldThrough(page, 40);

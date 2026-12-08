@@ -21,6 +21,7 @@ async function importPack(page: Page) {
 async function startSession(page: Page, names: string[], mode?: string) {
   await page.getByRole('button', { name: 'Start a session' }).click();
   for (const n of names) await page.getByRole('button', { name: new RegExp(`^${n.slice(0, 2).toUpperCase()}\\s*${n}`) }).click();
+  await page.getByRole('button', { name: 'Next: the game' }).click();
   if (mode) await page.getByRole('button', { name: new RegExp(`^${mode}`) }).click();
   await page.getByRole('button', { name: 'Take a seat' }).click();
   await expect(page.getByText(/^Hand \d+$/)).toBeVisible();
