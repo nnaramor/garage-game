@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { newId } from '../../profiles/build';
 import { SLIDER_LABELS, type SliderKey, type StateDef, type Trigger } from '../../profiles/types';
 import { Chips, Section, Step, TextField, removeBtn } from './fields';
+import { LockToggle } from '../SharingGuide';
 
 const MOD_KEYS: SliderKey[] = ['loose', 'aggro', 'bluff', 'attention', 'skill', 'sticky'];
 type TriggerKind = Trigger['kind'];
@@ -38,10 +39,13 @@ export function StateEditor({ states, initial, set }: { states: StateDef[]; init
       <ul className="flex flex-col gap-2">
         {states.map((s) => (
           <li key={s.id} className="rounded-xl bg-raised p-3">
-            <button className="flex w-full items-center justify-between text-left" onClick={() => setOpen(open === s.id ? null : s.id)} aria-expanded={open === s.id}>
-              <span className="font-display font-semibold">{s.name}{(initial ?? states[0]?.id) === s.id && <span className="ml-2 text-xs font-normal text-muted">starts here</span>}</span>
-              <span className="text-xs text-gold">{open === s.id ? 'Close' : 'Edit'}</span>
-            </button>
+            <div className="flex items-center gap-2">
+              <button className="flex min-h-9 flex-1 items-center justify-between text-left" onClick={() => setOpen(open === s.id ? null : s.id)} aria-expanded={open === s.id}>
+                <span className="font-display font-semibold">{s.name}{(initial ?? states[0]?.id) === s.id && <span className="ml-2 text-xs font-normal text-muted">starts here</span>}{s.private && <span className="ml-2 text-xs font-normal text-gold">private</span>}</span>
+                <span className="text-xs text-gold">{open === s.id ? 'Close' : 'Edit'}</span>
+              </button>
+              <LockToggle what={s.name} on={!!s.private} set={(v) => update(s.id, (x) => ({ ...x, private: v || undefined }))} />
+            </div>
             {open === s.id && (
               <div className="mt-3 flex flex-col gap-3">
                 <TextField label="Name" value={s.name} set={(v) => update(s.id, (x) => ({ ...x, name: v }))} />

@@ -1,7 +1,7 @@
 import { db } from './db';
 import { makeProfile } from '../profiles/build';
 import { placeholderProfiles } from '../profiles/placeholders';
-import { SLIDER_KEYS, type Profile, type TablePack } from '../profiles/types';
+import { SLIDER_KEYS, type HouseRules, type Profile, type TablePack } from '../profiles/types';
 
 export interface Backup {
   kind: 'garage-game/backup';
@@ -50,13 +50,18 @@ export function normalizeProfile(raw: Partial<Profile> & { id: string; name: str
   for (const k of SLIDER_KEYS) {
     const s = raw.sliders?.[k];
     if (s && typeof s.value === 'number') {
-      sliders[k] = { value: Math.max(1, Math.min(10, s.value)), confidence: s.confidence ?? 'low' };
+      sliders[k] = { value: Math.max(1, Math.min(10, s.value)), confidence: s.confidence ?? 'low', ...(typeof s.shared === 'number' ? { shared: Math.max(1, Math.min(10, s.shared)) } : {}) };
     }
   }
   return { ...base, ...raw, sliders };
 }
 
-export type ImportResult = { kind: 'pack'; added: number; updated: number; lines: number; name: string } | { kind: 'backup'; profiles: number; hands: number };
+export type ImportResult = {
+  kind: 'pack'; added: number; updated: number; lines: number; name: string;
+  /** Everyone in the pack (for "which one is you?"). */
+  players: { id: string; name: string }[];
+  house?: HouseRules;
+} | { kind: 'backup'; profiles: number; hands: number };
 
 /**
  * Merge a pack's version of a player into the one you already have. Your edits win: sliders, moods,
@@ -66,7 +71,13 @@ export function mergeIntoExisting(mine: Profile, theirs: Partial<Profile>): { me
   // A pack can say "use my lines instead" for a player (e.g. a rewrite of his personality).
   if ((theirs as { banterReplace?: boolean }).banterReplace && theirs.banter) {
     const lines = Object.values(theirs.banter).reduce((n, ls) => n + (ls?.length ?? 0), 0);
-    return { merged: { ...mine, banter: theirs.banter, chattiness: theirs.chattiness ?? mine.chattiness, gender: mine.gender ?? theirs.gender, memory: mine.memory ?? theirs.memory, straddle: mine.straddle ?? theirs.straddle }, lines };
+    // Your private lines stay.
+    const banter: Profile['banter'] = { ...theirs.banter };
+    for (const [ev, ls] of Object.entries(mine.banter) as [keyof Profile['banter'], Profile['banter'][keyof Profile['banter']]][]) {
+      const mineOnly = (ls ?? []).filter((l) => l.private);
+      if (mineOnly.length) banter[ev] = [...(banter[ev] ?? []), ...mineOnly];
+    }
+    return { merged: { ...mine, banter, chattiness: theirs.chattiness ?? mine.chattiness, gender: mine.gender ?? theirs.gender, memory: mine.memory ?? theirs.memory, straddle: mine.straddle ?? theirs.straddle }, lines };
   }
   const banter = { ...mine.banter };
   let lines = 0;
@@ -109,7 +120,8 @@ export async function importFile(text: string): Promise<ImportResult> {
         }
       }
     });
-    return { kind: 'pack', added, updated, lines, name: pack.name ?? 'Table pack' };
+    const house = pack.house?.rules && typeof pack.house.rules.bb === 'number' ? pack.house : undefined;
+    return { kind: 'pack', added, updated, lines, name: pack.name ?? 'Table pack', players: pack.profiles.map((p) => ({ id: p.id, name: p.name })), ...(house ? { house } : {}) };
   }
   if (data.kind === 'garage-game/backup') {
     const b = data as Backup;

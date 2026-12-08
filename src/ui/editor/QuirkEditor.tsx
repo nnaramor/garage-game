@@ -3,6 +3,7 @@ import { parseRange } from '../../equity/combos';
 import { newId } from '../../profiles/build';
 import type { Quirk } from '../../profiles/types';
 import { Chips, Section, TextField, removeBtn } from './fields';
+import { LockToggle } from '../SharingGuide';
 
 type Template = 'neverFold' | 'betBig' | 'alwaysRaise' | 'monsterRaise';
 const TEMPLATES: [Template, string][] = [
@@ -33,12 +34,13 @@ export function QuirkEditor({ quirks, set }: { quirks: Quirk[]; set: (q: Quirk[]
   }
   return (
     <Section title="QUIRKS" aside={!adding && <button onClick={() => setAdding(true)} className="text-sm font-semibold text-gold">Add</button>}>
-      <p className="mb-2 text-xs text-muted">Hard rules that override the sliders.</p>
+      <p className="mb-2 text-xs text-muted">Hard rules that override the sliders. A specific one, like never folding aces, is usually your edge: lock it to keep it out of the group copy.</p>
       {quirks.length === 0 && !adding && <p className="text-sm text-muted">None.</p>}
       <ul className="flex flex-col gap-2">
         {quirks.map((q) => (
           <li key={q.id} className="flex items-center justify-between gap-2 rounded-lg bg-raised px-3 py-2 text-sm">
-            <span>{q.label}</span>
+            <span className="min-w-0 flex-1">{q.label}{q.private && <span className="ml-1 text-xs text-gold">private</span>}</span>
+            <LockToggle what={q.label} on={!!q.private} set={(v) => set(quirks.map((x) => (x.id === q.id ? { ...x, private: v || undefined } : x)))} />
             <button className={removeBtn} onClick={() => set(quirks.filter((x) => x.id !== q.id))}>Remove</button>
           </li>
         ))}

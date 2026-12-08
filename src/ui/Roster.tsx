@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useApp } from '../store/app';
 import type { InfoMode } from '../db/records';
 import { ARCHETYPE_LABELS } from '../profiles/types';
@@ -51,11 +51,13 @@ const MODES: { id: InfoMode; name: string; desc: string; ready: boolean }[] = [
 
 export function Roster() {
   const { profiles, settings, startSession, go, setSettings } = useApp();
-  const [picked, setPicked] = useState<Set<string>>(() => new Set(settings.lastRoster.filter((id) => profiles.some((p) => p.id === id))));
+  const [picked, setPicked] = useState<Set<string>>(() => new Set(settings.lastRoster.filter((id) => id !== settings.selfId && profiles.some((p) => p.id === id))));
   const [neighbors, setNeighbors] = useState(settings.lastNeighbors);
   const [mode, setMode] = useState<InfoMode>('readcheck');
   const [rules, setRules] = useState<SessionRules>(() => cashRules(settings.rules));
   const set = (p: Partial<SessionRules>) => setRules({ ...rules, ...p });
+  // Saved as you change it: it's also the house game you send when you share your group.
+  useEffect(() => { if (JSON.stringify(rules) !== JSON.stringify(settings.rules)) void setSettings({ rules }); }, [rules]); // eslint-disable-line react-hooks/exhaustive-deps
   const blindsKey = `${rules.sb}/${rules.bb}`;
   const noRebuys = rules.maxRebuys === 0;
   const [mirror, setMirror] = useState(false);
@@ -94,12 +96,12 @@ export function Roster() {
             </li>
           );
         };
-        const real = profiles.filter((p) => !p.id.startsWith('ph_'));
+        const real = profiles.filter((p) => !p.id.startsWith('ph_') && p.id !== settings.selfId);
         const standIns = profiles.filter((p) => p.id.startsWith('ph_'));
         const tuck = real.length > 0 && standIns.length > 0;
         return (
           <>
-            <ul className="flex flex-col gap-2">{(tuck ? real : profiles).map(row)}</ul>
+            <ul className="flex flex-col gap-2">{(tuck ? real : profiles.filter((p) => p.id !== settings.selfId)).map(row)}</ul>
             {tuck && (
               <div>
                 <button onClick={() => setShowStandIns(!showStandIns)} aria-expanded={showStandIns} className="flex min-h-11 w-full items-center justify-between rounded-xl px-1 text-sm font-semibold text-muted">

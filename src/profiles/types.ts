@@ -30,6 +30,8 @@ export interface Slider {
   /** 1–10 */
   value: number;
   confidence: Confidence;
+  /** What the group copy says, when your own read is sharper (see src/profiles/share.ts). Unset: the group sees `value`. */
+  shared?: number;
 }
 export type Sliders = Record<SliderKey, Slider>;
 /** Plain numbers, after state modifiers and drift are applied. */
@@ -68,6 +70,8 @@ export interface StateDef {
   exits: { to: string; on: Trigger; p: number }[];
   /** A physical tell you'd see across the table (shown in Blind mode). */
   tell?: 'dozing' | 'phone' | 'none';
+  /** Yours only: left out when you share the group. */
+  private?: boolean;
 }
 
 export type QuirkCond =
@@ -87,6 +91,8 @@ export interface Quirk {
   label: string;
   when: QuirkCond[];
   then: QuirkAction;
+  /** Yours only: left out when you share the group. */
+  private?: boolean;
 }
 
 export type BanterEvent =
@@ -126,6 +132,8 @@ export interface BanterLine {
   state?: string;
   /** Only said when the bot's hand is in these buckets (a low-skill leak). */
   buckets?: Bucket[];
+  /** Yours only: left out when you share the group. */
+  private?: boolean;
 }
 
 export interface Profile {
@@ -168,9 +176,18 @@ export interface Profile {
   updatedAt: string;
 }
 
+/** A group's house rules: the game it plays. Travels in a table pack so everyone sets up the same game. */
+export interface HouseRules {
+  /** Cash-game rules: blinds, buy-in, rebuys, rising blinds, 7-2 bounty. */
+  rules: import('../engine/session').SessionRules;
+  tableStyle?: 'garage' | 'cardroom';
+}
+
 export interface TablePack {
   kind: 'garage-game/table-pack';
-  version: 1;
+  /** 1: players only. 2: adds `house`. */
+  version: 1 | 2;
   name: string;
+  house?: HouseRules;
   profiles: Profile[];
 }

@@ -58,7 +58,11 @@ matching version.
 
 ## Table pack format
 
-`{ "kind": "garage-game/table-pack", "version": 1, "name": "...", "profiles": [Profile, ...] }`
+`{ "kind": "garage-game/table-pack", "version": 2, "name": "...", "house"?: { "rules": SessionRules, "tableStyle"?: ... }, "profiles": [Profile, ...] }`
+(version 1 has no `house`; both load). The app writes packs too: Backup and import → Share your group sends the
+group copy (`src/profiles/share.ts`): quirks, moods and banter lines marked `private`, notes, and sliders' own values
+where a `shared` value is set stay on the sender's phone. On import the receiver says which player is them
+(`settings.selfId`, never seated) and the house rules become their game setup.
 See `src/profiles/types.ts` for `Profile`. Sliders 1–10 with confidence low/med/high: loose, aggro,
 skill, sticky, bluff, tilt, attention, swagger. Optional: states (moods), quirks, banter by event,
 chattiness 0–1, gender 'm' | 'f', adapts, memory 1–10 (low: looks at their cards again, a tell), straddle 0–10 (how keen to straddle).

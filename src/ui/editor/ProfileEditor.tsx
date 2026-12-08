@@ -12,6 +12,7 @@ import { QuirkEditor } from './QuirkEditor';
 import { StateEditor } from './StateEditor';
 import { BanterEditor } from './BanterEditor';
 import { pro, type Gender } from '../../profiles/pronouns';
+import { LockToggle, SharingGuide } from '../SharingGuide';
 
 const ARCHETYPES = (Object.keys(ARCHETYPE_LABELS) as Archetype[]).map((a) => [a, ARCHETYPE_LABELS[a]] as [Archetype, string]);
 const CONF: [Confidence, string][] = [['low', 'Low'], ['med', 'Med'], ['high', 'High']];
@@ -42,6 +43,7 @@ export function ProfileEditor() {
 
   return (
     <Screen title={isNew ? 'New player' : `Edit ${p.name}`} back={() => go('players')}>
+      <SharingGuide />
       <Section title="WHO">
         <div className="flex flex-col gap-3">
           <TextField label="Name" value={p.name} set={(v) => up({ name: v })} />
@@ -50,6 +52,7 @@ export function ProfileEditor() {
             <div className="mt-1"><Chips options={[['m', 'He'], ['f', 'She']] as [Gender, string][]} value={p.gender ?? 'm'} set={(g) => up({ gender: g })} label="Pronouns" /></div>
           </div>
           <TextField label="One-line description" value={p.label ?? ''} set={(v) => up({ label: v })} placeholder="e.g. Few hands, played big" />
+          <p className="-mt-2 text-xs text-muted">Name, description and type are shared when you send your group.</p>
           <div>
             <span className="text-xs text-muted">Type</span>
             <div className="mt-1"><Chips options={ARCHETYPES} value={p.archetype} set={(v) => up({ archetype: v })} label="Type" /></div>
@@ -58,7 +61,7 @@ export function ProfileEditor() {
       </Section>
 
       <Section title="STATS">
-        <p className="mb-2 text-xs text-muted">1 to 10, and how sure you are of each read. Less sure means {P.his} real play drifts further from it each session.</p>
+        <p className="mb-2 text-xs text-muted">1 to 10, and how sure you are of each read. Less sure means {P.his} real play drifts further from it each session. Lock a number to give your group a different one: you play against yours, they get theirs.</p>
         {SLIDER_KEYS.map((k) => (
           <div key={k} className="border-b border-raised-2 py-2.5 last:border-0">
             <div className="flex items-center justify-between gap-2">
@@ -68,7 +71,25 @@ export function ProfileEditor() {
               </span>
               <Step label={SLIDER_LABELS[k]} value={p.sliders[k].value} set={(v) => up({ sliders: { ...p.sliders, [k]: { ...p.sliders[k], value: v } } })} />
             </div>
-            <div className="mt-1.5"><Chips options={CONF} value={p.sliders[k].confidence} label={`How sure: ${SLIDER_LABELS[k]}`} set={(c) => up({ sliders: { ...p.sliders, [k]: { ...p.sliders[k], confidence: c } } })} /></div>
+            <div className="mt-1.5 flex items-center justify-between gap-2">
+              <Chips options={CONF} value={p.sliders[k].confidence} label={`How sure: ${SLIDER_LABELS[k]}`} set={(c) => up({ sliders: { ...p.sliders, [k]: { ...p.sliders[k], confidence: c } } })} />
+              <LockToggle
+                what={SLIDER_LABELS[k]}
+                on={p.sliders[k].shared !== undefined}
+                set={(v) => {
+                  const s = { ...p.sliders[k] };
+                  if (v) s.shared = s.value;
+                  else delete s.shared;
+                  up({ sliders: { ...p.sliders, [k]: s } });
+                }}
+              />
+            </div>
+            {p.sliders[k].shared !== undefined && (
+              <div className="mt-1.5 flex items-center justify-between gap-2 rounded-lg bg-raised px-2 py-1">
+                <span className="text-xs text-muted">The group sees</span>
+                <Step label={`${SLIDER_LABELS[k]} for the group`} value={p.sliders[k].shared!} set={(v) => up({ sliders: { ...p.sliders, [k]: { ...p.sliders[k], shared: v } } })} />
+              </div>
+            )}
           </div>
         ))}
         <Toggle label="Hidden drift" help={`${P.His} real settings vary a little from your read each session`} on={p.drift} set={(v) => up({ drift: v })} />

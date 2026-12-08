@@ -38,6 +38,10 @@ export interface Settings {
   peekModeChosen?: boolean;
   /** The straddle toggle has explained what a straddle is once. */
   straddleExplained?: boolean;
+  /** Your own player sheet in an imported group: you play as yourself, so it never gets a seat. */
+  selfId?: string;
+  /** The group's name, from the pack you imported or the last one you shared. */
+  groupName?: string;
   /** Your own read of your game, filled in once, to compare with what the app measures. */
   heroSelf: Record<string, number> | null;
 }
@@ -305,7 +309,7 @@ export const useApp = create<AppState>((set, get) => ({
       const history = ((await db.settings.get('seasonHistory'))?.value as Season[] | undefined) ?? [];
       await db.settings.put({ key: 'seasonHistory', value: [...history, old] });
     }
-    const s = newSeason(seasonRegulars(get().profiles), Date.now() % 2 ** 31);
+    const s = newSeason(seasonRegulars(get().profiles.filter((p) => p.id !== get().settings.selfId)), Date.now() % 2 ** 31);
     await db.settings.put({ key: 'season', value: s });
     set({ season: s });
   },

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { BanterEvent, BanterLine, Profile, StateDef } from '../../profiles/types';
 import { Section, removeBtn } from './fields';
+import { LockToggle } from '../SharingGuide';
 import type { Pronouns } from '../../profiles/pronouns';
 
 const EVENTS: [BanterEvent, string][] = [
@@ -52,10 +53,12 @@ export function BanterEditor({ banter, states, set, P }: { banter: Profile['bant
       <ul className="mt-3 flex flex-col gap-2">
         {lines.map((l, k) => (
           <li key={k} className="flex items-start justify-between gap-2 rounded-lg bg-raised px-3 py-2 text-sm">
-            <span>
+            <span className="min-w-0 flex-1">
               "{l.text}"
               {l.state && <span className="ml-1 text-xs text-gold">only when {states.find((s) => s.id === l.state)?.name ?? l.state}</span>}
+              {l.private && <span className="ml-1 text-xs text-gold">private</span>}
             </span>
+            <LockToggle what={`"${l.text}"`} on={!!l.private} set={(v) => setLines(lines.map((x, j) => (j === k ? { ...x, private: v || undefined } : x)))} />
             <button className={removeBtn} onClick={() => setLines(lines.filter((_, j) => j !== k))}>Remove</button>
           </li>
         ))}
