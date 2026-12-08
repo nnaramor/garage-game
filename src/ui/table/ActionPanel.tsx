@@ -27,7 +27,8 @@ export function ActionPanel({ game, hand, heroTurn, ff, setFf, onNext, bump, bef
   // Auto-advance to the next hand, if turned on in the menu.
   const autoNext = useApp((st) => st.settings.autoNext);
   useEffect(() => {
-    if (!hand.done || !autoNext || revealing) return;
+    // A cash game that just ended waits for you: the button says why.
+    if (!hand.done || !autoNext || revealing || (!game.session.rules.tournament && game.overAfter(hand))) return;
     const t = window.setTimeout(onNext, 6000);
     return () => window.clearTimeout(t);
   }, [hand.done, hand, autoNext, revealing]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -57,6 +58,9 @@ export function ActionPanel({ game, hand, heroTurn, ff, setFf, onNext, bump, bef
   // At the casino the other tables decide when it's over, so the store works that out after the hand.
   const nightOver = !!t && casinoPlace === undefined && hand.done && (aliveAfter <= 1 || game.session.handNo + 1 >= t.levels.length * t.handsPerLevel);
   const heroOut = !!t && (hi < 0 || (hand.done && hand.players[hi].stack === 0));
+  // Cash games with a rebuy limit or few players left: the game can end too.
+  const cashOver = !t && hand.done && game.overAfter(hand);
+  const heroBroke = cashOver && hi >= 0 && hand.players[hi].stack === 0;
   const place = casinoPlace ?? aliveAfter + 1;
   const nth = ordinal;
 
@@ -93,6 +97,8 @@ export function ActionPanel({ game, hand, heroTurn, ff, setFf, onNext, bump, bef
         <Summary s={summaryFor(game, hand)} cards={cards} retro={[...peekTells(hand, game.botPeeks, (id) => ({ name: game.nameOf(id), gender: game.profiles.get(id)?.gender })), ...checkpointRetro(hand)]} feedback={feedbackLog.get(hand)} />
         {nightOver ? (
           <Btn kind="primary" className="h-14 shrink-0" onClick={onNext}>See tonight's results</Btn>
+        ) : cashOver ? (
+          <Btn kind="primary" className="h-14 shrink-0" onClick={onNext}>{heroBroke ? 'Out of rebuys. See how it went' : 'Nobody left to play. See how it went'}</Btn>
         ) : heroOut ? (
           <Btn kind="primary" className="h-14 shrink-0" onClick={onPlayOut}>You finished {nth(place)}. Play out the rest</Btn>
         ) : (

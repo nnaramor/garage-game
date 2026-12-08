@@ -18,8 +18,8 @@ export function TopBar({ game, onMenu, revealing = false, right }: { game: GameC
       </button>
       <div className="flex items-center gap-2">
         <span className="rounded-full bg-raised-2 px-2.5 py-1 font-display text-xs font-semibold tracking-[.04em] text-gold">{modeName}</span>
-        {game.session.rules.tournament ? (
-          <span className="tabular font-display text-xs text-muted" title={`${game.session.handsToNextLevel} hands until the blinds go up`}>
+        {game.session.schedule ? (
+          <span className="tabular font-display text-xs text-muted" title={game.session.handsToNextLevel ? `${game.session.handsToNextLevel} hands until the blinds go up` : 'Blinds at their top level'}>
             Level {game.session.level + 1} · {amt(game.session.blinds[0])}/{amt(game.session.blinds[1])}
           </span>
         ) : (

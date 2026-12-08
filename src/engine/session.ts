@@ -15,6 +15,10 @@ export interface SessionRules {
   rake?: number;
   /** A freezeout: rising blinds, no rebuys. */
   tournament?: TournamentRules;
+  /** Cash games: most rebuys each player gets (a top-up counts as one). Unset = no limit. Out of rebuys and felted = out. */
+  maxRebuys?: number;
+  /** Cash games: blinds that go up on a schedule. The last level stays until the game ends. */
+  rising?: TournamentRules;
 }
 
 export interface TournamentRules {
@@ -110,22 +114,33 @@ export class Session {
     return s ? s.stack - s.invested : 0;
   }
 
-  /** Tournament level, from 0. Cash games stay at level 0. */
+  /** The blind schedule: a tournament's, or a cash game's rising blinds. */
+  get schedule(): TournamentRules | undefined {
+    return this.rules.tournament ?? this.rules.rising;
+  }
+
+  /** Blind level, from 0. Games with fixed blinds stay at level 0. */
   get level(): number {
-    const t = this.rules.tournament;
+    const t = this.schedule;
     return t ? Math.min(t.levels.length - 1, Math.floor(this.handNo / t.handsPerLevel)) : 0;
   }
 
   /** Blinds for the next hand. */
   get blinds(): [number, number] {
-    const t = this.rules.tournament;
+    const t = this.schedule;
     return t ? t.levels[this.level] : [this.rules.sb, this.rules.bb];
   }
 
-  /** Hands left before the blinds go up (tournaments). */
+  /** Hands left before the blinds go up. 0 with fixed blinds, or once the last level is reached in a cash game. */
   get handsToNextLevel(): number {
-    const t = this.rules.tournament;
-    return t ? t.handsPerLevel - (this.handNo % t.handsPerLevel) : 0;
+    const t = this.schedule;
+    if (!t || (!this.rules.tournament && this.level >= t.levels.length - 1)) return 0;
+    return t.handsPerLevel - (this.handNo % t.handsPerLevel);
+  }
+
+  /** Cash games: can this seat still rebuy? */
+  canRebuy(s: SessionSeat): boolean {
+    return !this.rules.tournament && (this.rules.maxRebuys === undefined || s.rebuys < this.rules.maxRebuys);
   }
 
   /** A tournament is over when one player has every chip, or the last level has been played. */
@@ -179,7 +194,7 @@ export class Session {
     const report: FinishReport = { rebuys: [], debtsPaid: [] };
     // Rebuys first, so bounty IOUs come out of the new chips. Tournaments have none: a felted player is out.
     for (const s of this.seats) {
-      if (!s || this.rules.tournament) continue;
+      if (!s || !this.canRebuy(s)) continue;
       if (s.stack === 0 || s.stack < this.rules.rebuyBelow) {
         s.stack += this.rules.rebuyAmount;
         s.invested += this.rules.rebuyAmount;
@@ -198,8 +213,8 @@ export class Session {
       }
     }
 
-    if (this.rules.tournament) {
-      // Busted this hand (after bounties, which can't take a stack below zero).
+    {
+      // Busted this hand (tournaments, and cash games once the rebuys run out) (after bounties, which can't take a stack below zero).
       for (const p of h.players) {
         const s = this.seats[p.seat]!;
         if (s.stack === 0 && !this.bustOrder.includes(s.playerId)) this.bustOrder.push(s.playerId);

@@ -284,8 +284,8 @@ export const useApp = create<AppState>((set, get) => ({
       set({ tick: get().tick + 1, casinoNews: news.length ? news : get().casinoNews });
       return;
     }
-    // A finished tourney night goes straight to the results.
-    if (game.tournamentOver) {
+    // A finished tourney night, or a cash game you're out of (or that's out of players), goes straight to the results.
+    if (game.overAfter()) {
       await db.hands.put(rec);
       game.hand = null;
       await get().endSession();

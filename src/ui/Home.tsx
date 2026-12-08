@@ -16,14 +16,14 @@ const TAGLINES = [
 ];
 
 export function Home() {
-  const { go, profiles, backupDays, handsStored, persisted, game, updateReady, season, resumeInfo, resume, abandonResume } = useApp();
+  const { go, settings, profiles, backupDays, handsStored, persisted, game, updateReady, season, resumeInfo, resume, abandonResume } = useApp();
   const nudge = handsStored >= 30 && (backupDays === null || backupDays >= 14);
   const [tagline] = useState(() => TAGLINES[Math.floor(Math.random() * TAGLINES.length)]);
   const onlyPlaceholders = profiles.every((p) => p.id.startsWith('ph_'));
   return (
     <div className="mx-auto flex min-h-dvh max-w-[520px] flex-col gap-5 px-4 pb-[max(24px,env(safe-area-inset-bottom))] pt-[max(28px,env(safe-area-inset-top))]">
       <div>
-        <p className="kicker">HOME GAME · $1/$2</p>
+        <p className="kicker">HOME GAME · ${settings.rules.sb}/${settings.rules.bb}</p>
         <h1 className="mt-1 font-display text-4xl font-bold">Garage Game</h1>
         <p className="mt-2 text-[15px] leading-6 text-muted">{tagline}</p>
       </div>

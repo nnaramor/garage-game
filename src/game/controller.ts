@@ -1,6 +1,6 @@
 import type { Card } from '../engine/cards';
 import { Hand, type Action } from '../engine/hand';
-import { Session, type SessionRules, type SessionSnapshot } from '../engine/session';
+import { Session, type SessionRules, type SessionSeat, type SessionSnapshot } from '../engine/session';
 import { makeRng, deriveSeed, type Rng } from '../engine/rng';
 import { computeEquity } from '../equity/equity';
 import { dealBot, decide, type BotHandState } from '../bots/bot';
@@ -230,8 +230,13 @@ export class GameController {
     if (s.rules.tournament) return null;
     const seats = s.seats;
     const n = seats.length;
-    // Cash games: anyone broke rebuys, so every seated player is dealt in.
-    const sat = (i: number) => !!seats[i];
+    // Cash games: anyone broke rebuys, so everyone with chips or a rebuy left is dealt in.
+    const sat = (i: number) => {
+      const x = seats[i];
+      if (!x) return false;
+      const live = this.hand?.done ? this.hand.players.find((p) => p.playerId === x.playerId) : undefined;
+      return (live ? live.stack : x.stack) > 0 || s.canRebuy(x);
+    };
     let btn = s.button;
     if (this.hand?.done) {
       for (let k = 1; k <= n; k++) { const i = (s.button + k) % n; if (sat(i)) { btn = i; break; } }
@@ -589,6 +594,21 @@ export class GameController {
   /** Tourney nights: one player has every chip, or the last level is done. */
   get tournamentOver(): boolean {
     return this.session.tournamentOver;
+  }
+
+  /**
+   * Is the game over? Tourney nights: see tournamentOver. Cash games end when you're felted with no rebuys left,
+   * or nobody is left to play you. Pass a finished hand that hasn't been settled to ask about after it.
+   */
+  overAfter(h: Hand | null = null): boolean {
+    const s = this.session;
+    if (s.rules.tournament) return s.tournamentOver;
+    const left = (x: SessionSeat) => {
+      const p = h?.players.find((q) => q.playerId === x.playerId);
+      return (p ? p.stack : x.stack) > 0 || s.canRebuy(x);
+    };
+    const alive = s.seats.filter((x): x is SessionSeat => !!x && left(x));
+    return alive.length < 2 || !alive.some((x) => x.playerId === HERO);
   }
 
   endSession(): SessionRecord {
