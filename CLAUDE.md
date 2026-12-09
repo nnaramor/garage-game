@@ -45,7 +45,7 @@ matching version.
 - `src/bots/` the bot brain: preflop ranges from sliders and position, postflop hand buckets,
   `policy.ts` returns action *probabilities* (so `inverse.ts` can replay a hand and infer a villain's
   range), states/moods, quirks, adaptation to the hero, table style (home game vs. card room), peek tells (`peek.ts`).
-- `src/profiles/` profile types, placeholder players, neighbors, editing + history, real-hand log.
+- `src/profiles/` profile types, placeholder players, neighbors, editing + history, real-hand log, group sharing (`share.ts`), "tell me about your group" questions (`describe.ts`).
 - `src/game/controller.ts` runs a session: seating, bot turns, states, reads, hand records.
 - `src/training/` checkpoints (questions, grading, skill levels, tolerances), session assessment,
   leak report. `src/coach/` template coaching, end-of-hand summaries, and instant per-action feedback (`instant.ts`).

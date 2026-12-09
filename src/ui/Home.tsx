@@ -48,8 +48,9 @@ export function Home() {
 
       {onlyPlaceholders && (
         <div className="rounded-xl border border-line bg-surface p-4 text-sm leading-5 text-muted">
-          These are stand-in players. Import your table pack to play against your real game.
-          <Btn className="mt-3 w-full" onClick={() => go('data')}>Import table pack</Btn>
+          These are stand-in players. Describe your group in a few plain questions, or import a table pack someone sent you, to play against your real game.
+          <Btn kind="primary" className="mt-3 w-full" onClick={() => go('describe')}>Describe your group</Btn>
+          <Btn className="mt-2 w-full" onClick={() => go('data')}>Import a table pack</Btn>
         </div>
       )}
 

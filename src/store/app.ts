@@ -14,7 +14,7 @@ import { NIGHTS, finalRules, newSeason, nextNight, qualifiers, recordFinal, reco
 import type { InfoMode } from '../db/records';
 import { CasinoRun, eventFor, payoutFor, type CasinoNews, type CasinoSnapshot } from '../casino/casino';
 
-export type Screen = 'home' | 'season' | 'casino' | 'roster' | 'table' | 'results' | 'players' | 'data' | 'progress' | 'hero' | 'broke' | 'editor' | 'logHand' | 'luck' | 'drills' | 'history' | 'leaks';
+export type Screen = 'home' | 'season' | 'casino' | 'roster' | 'table' | 'results' | 'players' | 'data' | 'progress' | 'hero' | 'broke' | 'editor' | 'logHand' | 'luck' | 'drills' | 'history' | 'leaks' | 'describe';
 export type CheckpointFreq = 'every' | 'big' | 'random' | 'off';
 export type Speed = 'slow' | 'normal' | 'fast';
 

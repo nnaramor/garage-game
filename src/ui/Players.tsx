@@ -25,6 +25,7 @@ export function Players() {
       <div className="grid grid-cols-2 gap-2">
         <Btn onClick={() => { useApp.setState({ editingId: null }); go('editor'); }}>New player</Btn>
         <Btn onClick={() => go('luck')}>Luck ledger</Btn>
+        <Btn className="col-span-2" onClick={() => go('describe')}>{hasReal ? 'Add players by answering questions' : 'Describe your group'}</Btn>
         {hasReal && <Btn className="col-span-2" onClick={() => go('data')}>Share your group</Btn>}
       </div>
       {standIns.length > 0 && hasReal && (

@@ -15,6 +15,7 @@ import { Luck } from './Luck';
 import { Drills } from './Drills';
 import { History } from './History';
 import { Leaks } from './Leaks';
+import { DescribeGroup } from './DescribeGroup';
 import { Season } from './Season';
 import { Casino } from './Casino';
 
@@ -39,6 +40,7 @@ export function App() {
     case 'drills': return <Drills />;
     case 'history': return <History />;
     case 'leaks': return <Leaks />;
+    case 'describe': return <DescribeGroup />;
     default: return <Home />;
   }
 }
