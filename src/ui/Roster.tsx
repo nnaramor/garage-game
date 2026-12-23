@@ -12,7 +12,7 @@ import type { SessionRules } from '../engine/session';
 import { GameFields, cashRules } from './GameFields';
 
 const MODES: { id: InfoMode; name: string; desc: string; ready: boolean }[] = [
-  { id: 'blind', name: 'Blind', desc: 'Normal play, no help', ready: true },
+  { id: 'blind', name: 'Blind', desc: 'Normal play: no quizzes, no cards shown', ready: true },
   { id: 'readcheck', name: 'Read-check', desc: 'Pauses to quiz you, then shows how you did', ready: true },
   { id: 'open', name: 'Open', desc: 'All cards face up, live odds', ready: true },
 ];

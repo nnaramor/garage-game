@@ -75,19 +75,7 @@ test('the leak report opens from progress', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('instant feedback shows a verdict as you act, and bad spots can be replayed', async ({ page }) => {
-  const errors = watch(page);
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Drills' }).click();
-  await page.getByRole('button', { name: /^Replay your bad spots/ }).click();
-  await expect(page.getByText(/Nothing to replay yet/)).toBeVisible();
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Start a session' }).click();
-  await page.getByRole('button', { name: /^AL\s*Alex/ }).click();
-  await page.getByRole('button', { name: /^JO\s*Jordan/ }).click();
-  await page.getByRole('button', { name: 'Next: the game' }).click();
-  await page.getByRole('button', { name: /^Open/ }).click();
-  await page.getByRole('button', { name: 'Take a seat' }).click();
+async function playUntilVerdict(page: Page) {
   // Fold every hand until a verdict shows up.
   const verdict = page.locator('button[role=status]');
   for (let i = 0; i < 300 && !(await verdict.count()); i++) {
@@ -107,8 +95,43 @@ test('instant feedback shows a verdict as you act, and bad spots can be replayed
     await page.waitForTimeout(100);
   }
   await expect(verdict.first()).toBeVisible();
+}
+
+test('instant feedback shows a verdict as you act, and bad spots can be replayed', async ({ page }) => {
+  const errors = watch(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Drills' }).click();
+  await page.getByRole('button', { name: /^Replay your bad spots/ }).click();
+  await expect(page.getByText(/Nothing to replay yet/)).toBeVisible();
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Start a session' }).click();
+  await page.getByRole('button', { name: /^AL\s*Alex/ }).click();
+  await page.getByRole('button', { name: /^JO\s*Jordan/ }).click();
+  await page.getByRole('button', { name: 'Next: the game' }).click();
+  await page.getByRole('button', { name: /^Open/ }).click();
+  await page.getByRole('button', { name: 'Take a seat' }).click();
+  await playUntilVerdict(page);
   expect(errors).toEqual([]);
 });
+
+for (const mode of ['Blind', 'Read-check']) {
+  test(`instant feedback works in ${mode} mode with checkpoints off`, async ({ page }) => {
+    const errors = watch(page);
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Start a session' }).click();
+    await page.getByRole('button', { name: /^AL\s*Alex/ }).click();
+    await page.getByRole('button', { name: /^JO\s*Jordan/ }).click();
+    await page.getByRole('button', { name: 'Next: the game' }).click();
+    await page.getByRole('button', { name: new RegExp(`^${mode}`) }).click();
+    await page.getByRole('button', { name: 'Take a seat' }).click();
+    await page.getByRole('button', { name: 'Menu' }).click();
+    await page.getByRole('button', { name: 'Off', exact: true }).click();
+    await expect(page.getByRole('checkbox', { name: /^Instant feedback/ })).toBeChecked();
+    await page.mouse.click(5, 5);
+    await playUntilVerdict(page);
+    expect(errors).toEqual([]);
+  });
+}
 
 test('combo count and range filter drills run start to finish', async ({ page }) => {
   const errors = watch(page);

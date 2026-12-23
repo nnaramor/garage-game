@@ -42,7 +42,7 @@ export function BadSpots({ back }: { back: () => void }) {
   if (!spots.length) {
     return (
       <Screen title="Your bad spots" kicker="REPLAY" back={back}>
-        <p className="text-[15px] leading-6 text-muted">Nothing to replay yet. Play with instant feedback on (Read-check or Open mode); any action it marks as a mistake shows up here so you can try it again.</p>
+        <p className="text-[15px] leading-6 text-muted">Nothing to replay yet. Play with instant feedback on (it's in the table menu); any action it marks as a mistake shows up here so you can try it again.</p>
         <Btn kind="primary" className="h-14" onClick={back}>Back to drills</Btn>
       </Screen>
     );

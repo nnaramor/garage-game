@@ -28,7 +28,7 @@ export interface Settings {
   tableStyle: 'garage' | 'cardroom';
   checkpointFreq: CheckpointFreq;
   banter: boolean;
-  /** A one-line verdict right after each of your actions (Read-check and Open modes). */
+  /** A one-line verdict right after each of your actions, in every mode and whatever the checkpoint setting. */
   instantFeedback: boolean;
   /** A short buzz when it's your turn and when you make a mistake. */
   haptics: boolean;

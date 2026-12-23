@@ -34,7 +34,7 @@ export function Menu({ speed, fourColor, onSpeed, onFourColor, onClose, onHome, 
         <label className="flex min-h-12 items-center justify-between gap-3 rounded-xl border border-line bg-raised px-3 py-2">
           <span>
             <span className="block">Instant feedback on each action</span>
-            <span className="block text-xs text-muted">Good fold, right call, bet too small… right as you act. Read-check and Open modes.</span>
+            <span className="block text-xs text-muted">Good fold, right call, bet too small… right as you act. Works in every mode, with checkpoints on or off.</span>
           </span>
           <input type="checkbox" checked={instant} onChange={(e) => void setSettings({ instantFeedback: e.target.checked })} />
         </label>
